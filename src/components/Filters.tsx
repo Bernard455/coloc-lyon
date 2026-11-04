@@ -10,6 +10,7 @@ import {
   type SearchFilters,
   type SortOption
 } from "@/types/listing";
+import { AMENITIES } from "@/lib/amenities";
 
 const PROPERTY_TYPE_OPTIONS: { value: PropertyType; label: string }[] = [
   { value: "APARTMENT", label: "Appartement" },
@@ -183,6 +184,32 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
         />
         Uniquement les logements confirmés pour {filters.groupSize} colocataires
       </label>
+
+      <div>
+        <p className="mb-2 text-sm font-semibold">Équipements</p>
+        <div className="flex flex-wrap gap-2">
+          {AMENITIES.map((a) => {
+            const selected = (filters.amenities ?? []).includes(a.key);
+            return (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => onChange({ ...filters, amenities: toggleArrayValue(filters.amenities ?? [], a.key) })}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  selected
+                    ? "bg-brand-500 text-white"
+                    : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
+                }`}
+              >
+                {a.icon} {a.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-gray-400">
+          Seules les annonces où l'équipement est confirmé s'affichent.
+        </p>
+      </div>
 
       <div>
         <p className="mb-2 text-sm font-semibold">Trier par</p>

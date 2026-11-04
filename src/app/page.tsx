@@ -35,6 +35,7 @@ export default function HomePage() {
     params.set("page", String(filters.page));
     params.set("pageSize", String(filters.pageSize));
     if (filters.onlyFourCompatible) params.set("onlyFourCompatible", "true");
+    if (filters.amenities && filters.amenities.length > 0) params.set("amenities", filters.amenities.join(","));
 
     fetch(`/api/listings?${params.toString()}`)
       .then((r) => r.json())

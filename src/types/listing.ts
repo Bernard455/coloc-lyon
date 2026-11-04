@@ -1,5 +1,5 @@
 import type { PopularityInfo } from "@/lib/popularity";
-import type { AmenityFlags } from "@/lib/amenities";
+import type { Amenity, AmenityFlags } from "@/lib/amenities";
 export type PropertyType = "APARTMENT" | "HOUSE" | "EXISTING_ROOMMATE_SHARE" | "SINGLE_ROOM";
 export type FourthRoomStatus = "UNKNOWN" | "COMPATIBLE" | "NOT_COMPATIBLE";
 export type SourcePlatform =
@@ -89,7 +89,8 @@ export interface SearchFilters {
   maxPricePerPersonEuros: number;
   numberOfRooms: number[];
   propertyTypes: PropertyType[];
-  onlyFourCompatible?: boolean;
+    onlyFourCompatible?: boolean;
+  amenities?: Amenity[]; // équipements exigés (balcon, parking...)
   sort: SortOption;
   page: number;
   pageSize: number;
@@ -124,7 +125,8 @@ export const DEFAULT_FILTERS: SearchFilters = {
   maxTotalRentEuros: 1600,
   maxPricePerPersonEuros: 400,
   numberOfRooms: defaultRoomsForGroupSize(4),
-  propertyTypes: ["APARTMENT", "HOUSE", "EXISTING_ROOMMATE_SHARE"],
+    propertyTypes: ["APARTMENT", "HOUSE", "EXISTING_ROOMMATE_SHARE"],
+  amenities: [],
   sort: "price_asc",
   page: 1,
   pageSize: 24

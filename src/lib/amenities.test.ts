@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { amenityFlagsFromListing, getPresentAmenities, parseAmenities } from "./amenities";
+import { amenityFlagsFromListing, amenityWhere, getPresentAmenities, parseAmenities } from "./amenities";
 
 describe("parseAmenities", () => {
   it("retourne une liste vide si le paramètre est absent ou vide", () => {
@@ -9,6 +9,16 @@ describe("parseAmenities", () => {
 
   it("garde les critères valides, ignore les inconnus et supprime les doublons", () => {
     expect(parseAmenities("parking, balcony,piscine,parking")).toEqual(["parking", "balcony"]);
+  });
+});
+
+describe("amenityWhere", () => {
+  it("retourne un objet vide quand aucun équipement n'est demandé", () => {
+    expect(amenityWhere([])).toEqual({});
+  });
+
+  it("exige la valeur confirmée (true) pour chaque équipement demandé", () => {
+    expect(amenityWhere(["parking", "pets"])).toEqual({ hasParking: true, petsAllowed: true });
   });
 });
 

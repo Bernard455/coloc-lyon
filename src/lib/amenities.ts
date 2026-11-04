@@ -14,6 +14,28 @@ export const AMENITIES: { key: Amenity; label: string; icon: string }[] = [
   { key: "elevator", label: "Ascenseur", icon: "🛗" }
 ];
 
+// Colonne de la base correspondant à chaque équipement.
+const AMENITY_COLUMNS = {
+  balcony: "hasBalcony",
+  parking: "hasParking",
+  pets: "petsAllowed",
+  elevator: "hasElevator"
+} as const;
+
+export type AmenityColumn = (typeof AMENITY_COLUMNS)[Amenity];
+
+/**
+ * Condition de recherche : chaque équipement demandé doit être confirmé
+ * (true). Les annonces où l'information est inconnue sont donc exclues.
+ */
+export function amenityWhere(amenities: Amenity[]): Partial<Record<AmenityColumn, true>> {
+  const where: Partial<Record<AmenityColumn, true>> = {};
+  for (const amenity of amenities) {
+    where[AMENITY_COLUMNS[amenity]] = true;
+  }
+  return where;
+}
+
 /** Lit le paramètre d'URL "amenities=balcony,parking" en ignorant les valeurs inconnues et les doublons. */
 export function parseAmenities(value: string | null | undefined): Amenity[] {
   if (!value) return [];

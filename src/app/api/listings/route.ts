@@ -3,8 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { PROPERTY_TYPE_PRIORITY, type ListingDTO, type PropertyType, type SortOption } from "@/types/listing";
 import type { Prisma } from "@prisma/client";
-import { amenityFlagsFromListing } from "@/lib/amenities";
-
+import { amenityFlagsFromListing, amenityWhere, parseAmenities } from "@/lib/amenities";
 function buildOrderBy(sort: SortOption): Prisma.ListingOrderByWithRelationInput[] {
   switch (sort) {
     case "price_asc":
@@ -86,6 +85,7 @@ export async function GET(req: NextRequest) {
   const numberOfRooms = (params.get("numberOfRooms") || String(groupSize)).split(",").map(Number);
   const propertyTypes = (params.get("propertyTypes") || "").split(",").filter(Boolean) as PropertyType[];
   const onlyFourCompatible = params.get("onlyFourCompatible") === "true";
+  const amenities = parseAmenities(params.get("amenities"));
   const sort = (params.get("sort") || "price_asc") as SortOption;
   const page = Math.max(1, Number(params.get("page") || 1));
   const pageSize = Math.min(48, Number(params.get("pageSize") || 24));
@@ -96,7 +96,8 @@ export async function GET(req: NextRequest) {
     numberOfRooms: { in: numberOfRooms },
     propertyType: propertyTypes.length ? { in: propertyTypes } : undefined,
     totalRent: { lte: Math.round(maxTotalRentEuros * 100) },
-    ...(onlyFourCompatible ? { fourthRoomStatus: "COMPATIBLE" } : {})
+    ...(onlyFourCompatible ? { fourthRoomStatus: "COMPATIBLE" } : {}),
+    ...amenityWhere(amenities)
   };
 
   // Filtre prix/personne : nécessite un post-filtrage car dépend de numberOfRooms
