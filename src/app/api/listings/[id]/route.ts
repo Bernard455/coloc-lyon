@@ -28,8 +28,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   }
 
   const actor = await getCurrentActor();
-  // createdById sera renseigné après la migration de la phase 1.
-  const access = listingPageAccess(actor, { status: listing.status, createdById: null });
+  const access = listingPageAccess(actor, { status: listing.status, createdById: listing.createdById });
   if (access === "notFound") {
     return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
   }

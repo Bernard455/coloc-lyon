@@ -13,7 +13,10 @@ interface GroupMember {
 interface SharedFavorite {
   id: string;
   note: string | null;
-  listing: any; // shape brut de Prisma (photos incluses) — converti localement pour ListingCard
+  listingId: string;
+  listing: any | null; // shape brut de Prisma (photos incluses) — null si l'annonce a été retirée
+  listingAvailable: boolean;
+  listingRemoved: boolean;
   user: { id: string; name: string | null; email: string };
 }
 
@@ -95,13 +98,24 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {group.favorites.map((f) => (
             <div key={f.id} className="space-y-2">
-              <ListingCard listing={listingToDTO(f.listing)} />
+              {f.listing ? (
+                <>
+                  {!f.listingAvailable && (
+                    <p role="status" className="badge-warning rounded-lg p-2 text-xs font-medium">⚠️ Ce logement n'est plus disponible.</p>
+                  )}
+                  <ListingCard listing={listingToDTO(f.listing)} />
+                </>
+              ) : (
+                <div className="card p-4 text-sm text-gray-500">
+                  Cette annonce a été retirée du site et n'est plus consultable.
+                </div>
+              )}
               <div className="rounded-lg border border-gray-100 p-3 text-xs dark:border-gray-800">
                 <p className="text-gray-500">
                   Ajouté par <span className="font-medium">{f.user.name || f.user.email}</span>
                 </p>
                 {f.note && <p className="mt-1 italic text-gray-600 dark:text-gray-300">"{f.note}"</p>}
-                <button onClick={() => unshare(f.listing.id)} className="mt-2 text-red-500 hover:underline">
+                <button onClick={() => unshare(f.listingId)} className="mt-2 text-red-500 hover:underline">
                   Retirer du groupe
                 </button>
               </div>

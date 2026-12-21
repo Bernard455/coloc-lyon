@@ -213,3 +213,19 @@ export function canManageListing(
       return deny("Action inconnue");
   }
 }
+
+/**
+ * Favori (personnel ou de groupe) vu par une personne : l'annonce est
+ * renvoyée telle quelle, marquée « plus disponible » (louée / expirée), ou
+ * retirée (listing nul) si la personne n'a plus le droit de la voir
+ * (masquée, archivée, suspecte, en attente). Le favori reste supprimable
+ * grâce à listingId.
+ */
+export function favoriteListingView<L extends ListingAccessInfo>(
+  actor: ListingActor,
+  listing: L
+): { listing: L | null; listingAvailable: boolean; listingRemoved: boolean } {
+  const access = listingPageAccess(actor, listing);
+  if (access === "notFound") return { listing: null, listingAvailable: false, listingRemoved: true };
+  return { listing, listingAvailable: listing.status === "ACTIVE", listingRemoved: false };
+}

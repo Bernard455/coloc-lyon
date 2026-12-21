@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
 import { getCurrentUserId } from "@/lib/auth-helpers";
+import { getCurrentActor } from "@/lib/adminAuth";
+import { favoriteListingView } from "@/lib/listingPermissions";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,11 @@ export async function GET() {
     include: { listing: { include: { photos: true } } },
     orderBy: { createdAt: "desc" }
   });
-  return NextResponse.json({ favorites });
+  // Annonce masquée / archivée : contenu retiré ; louée / expirée : marquée « plus disponible ».
+  const actor = await getCurrentActor();
+  return NextResponse.json({
+    favorites: favorites.map((f) => ({ ...f, ...favoriteListingView(actor, f.listing) }))
+  });
 }
 
 export async function POST(req: NextRequest) {

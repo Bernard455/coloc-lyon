@@ -1,0 +1,196 @@
+/**
+ * Opérations serveur sur les annonces (création, modification, changements
+ * de statut, suppression définitive). Chaque opération :
+ * 1. vérifie les droits avec canManageListing (côté serveur) ;
+ * 2. écrit la modification ET l'événement ListingEvent dans la même
+ *    transaction : aucune action sans trace dans le journal.
+ *
+ * Les règles elles-mêmes sont dans des modules purs testés :
+ * listingPermissions.ts, listingAdmin.ts, listingEvents.ts, listingInput.ts.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
+import { canManageListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
+import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
+import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
+import { listingColumnsFromInput, photosChanged, type ListingInput } from "@/lib/listingInput";
+
+export type ServiceResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
+
+const fail = (status: number, error: string): { ok: false; status: number; error: string } => ({ ok: false, status, error });
+
+function eventCreate(
+  listing: { id: string; title: string },
+  type: ListingEventType,
+  actor: ListingActor | null,
+  reason?: string | null,
+  metadata?: Record<string, unknown>
+) {
+  const data = buildListingEvent({ listing, type, actor, reason, metadata });
+  return prisma.listingEvent.create({
+    data: { ...data, metadata: data.metadata as Prisma.InputJsonValue }
+  });
+}
+
+/** Score qualité et détection de fraude, comparés aux annonces actives de la même ville. */
+async function computeQuality(data: ListingInput, excludeId?: string) {
+  const comparable = await prisma.listing.findMany({
+    where: {
+      city: data.city,
+      numberOfRooms: data.numberOfRooms,
+      status: "ACTIVE",
+      ...(excludeId ? { id: { not: excludeId } } : {})
+    },
+    select: { totalRent: true }
+  });
+  const median = comparable.length
+    ? comparable.map((c) => c.totalRent).sort((a, b) => a - b)[Math.floor(comparable.length / 2)] / 100
+    : null;
+
+  const scoreBreakdown = computeQualityScore({
+    totalRentEuros: data.totalRentEuros,
+    surfaceM2: data.surfaceM2 ?? null,
+    numberOfRooms: data.numberOfRooms,
+    propertyType: data.propertyType,
+    dpeRating: data.dpeRating ?? null,
+    distanceMetroM: null,
+    distanceTramM: null,
+    neighborhood: data.neighborhood ?? null,
+    furnished: data.furnished ?? null,
+    photosCount: data.photos.length,
+    descriptionLength: data.description.length,
+    marketMedianRentEuros: median
+  });
+
+  const suspicion = detectSuspicious({
+    totalRentEuros: data.totalRentEuros,
+    marketMedianRentEuros: median,
+    photosCount: data.photos.length,
+    descriptionLength: data.description.length,
+    hasPhone: Boolean(data.contactPhone),
+    hasEmail: Boolean(data.contactEmail),
+    requestsUpfrontPaymentKeywords: /virement|paiement.{0,20}avant.{0,20}visite|western union/i.test(data.description)
+  });
+
+  return {
+    qualityScore: scoreBreakdown.total,
+    scoreBreakdown: scoreBreakdown as unknown as Prisma.InputJsonValue,
+    isSuspicious: suspicion.isSuspicious,
+    suspiciousReasons: suspicion.reasons
+  };
+}
+
+/** Création manuelle par l'équipe : la personne connectée devient propriétaire. */
+export async function createListing(data: ListingInput, actor: ListingActor) {
+  const quality = await computeQuality(data);
+  const id = await prisma.$transaction(async (tx) => {
+    const listing = await tx.listing.create({
+      data: {
+        ...listingColumnsFromInput(data),
+        ...quality,
+        createdById: actor.userId,
+        photos: { create: data.photos.map((url, position) => ({ url, position })) },
+        sourceListingId: `manual-form-${Date.now()}`,
+        externalPublishedAt: new Date()
+      }
+    });
+    const event = buildListingEvent({ listing, type: "CREATED", actor });
+    await tx.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } });
+    return listing.id;
+  });
+  return prisma.listing.findUniqueOrThrow({ where: { id } });
+}
+
+async function loadForAction(id: string) {
+  return prisma.listing.findUnique({
+    where: { id },
+    include: { photos: { orderBy: { position: "asc" } } }
+  });
+}
+
+function checkRight(actor: ListingActor, action: ListingAction, listing: { status: string; createdById: string | null }) {
+  const right = canManageListing(actor, action, {
+    status: listing.status as Parameters<typeof canManageListing>[2]["status"],
+    createdById: listing.createdById
+  });
+  if (right.allowed) return null;
+  return fail(right.reason === "Annonce introuvable" ? 404 : 403, right.reason ?? "Action non autorisée");
+}
+
+/** Modification complète d'une annonce (score recalculé, champs modifiés journalisés). */
+export async function updateListing(id: string, data: ListingInput, actor: ListingActor): Promise<ServiceResult<{ id: string; changed: string[] }>> {
+  const before = await loadForAction(id);
+  if (!before) return fail(404, "Annonce introuvable");
+  const denied = checkRight(actor, "edit", before);
+  if (denied) return denied;
+
+  const columns = listingColumnsFromInput(data);
+  const newPhotos = data.photos;
+  const oldPhotos = before.photos.map((p) => p.url);
+  const changed = changedFields(before as unknown as Record<string, unknown>, columns as unknown as Record<string, unknown>);
+  const photosDiffer = photosChanged(oldPhotos, newPhotos);
+  if (photosDiffer) changed.push("photos");
+
+  if (changed.length === 0) return { ok: true, value: { id, changed } };
+
+  const quality = await computeQuality(data, id);
+  await prisma.$transaction([
+    // Photos : remplacées seulement si la liste a changé, et seulement celles de CETTE annonce.
+    ...(photosDiffer ? [prisma.photo.deleteMany({ where: { listingId: id } })] : []),
+    prisma.listing.update({
+      where: { id },
+      data: {
+        ...columns,
+        ...quality,
+        ...(photosDiffer ? { photos: { create: newPhotos.map((url, position) => ({ url, position })) } } : {})
+      }
+    }),
+    eventCreate({ id, title: data.title }, "UPDATED", actor, null, { fields: changed })
+  ]);
+  return { ok: true, value: { id, changed } };
+}
+
+/** Masquer, restaurer, archiver ou marquer « plus disponible ». */
+export async function applyStatusAction(
+  id: string,
+  action: StatusAction,
+  actor: ListingActor,
+  reason?: string | null
+): Promise<ServiceResult<{ id: string; status: string }>> {
+  const listing = await loadForAction(id);
+  if (!listing) return fail(404, "Annonce introuvable");
+  const denied = checkRight(actor, action, listing);
+  if (denied) return denied;
+
+  const update = statusUpdateForAction(action, new Date());
+  const type = eventTypeForAction(action) ?? "STATUS_CHANGED";
+  await prisma.$transaction([
+    prisma.listing.update({ where: { id }, data: update }),
+    eventCreate(listing, type, actor, reason, { from: listing.status, to: update.status })
+  ]);
+  return { ok: true, value: { id, status: update.status } };
+}
+
+/**
+ * Suppression définitive d'UNE annonce (admin ; modérateur seulement si
+ * déjà archivée). L'événement DELETED est conservé dans le journal (pas de
+ * clé étrangère). Photos, favoris et éléments de comparateur liés sont
+ * supprimés par la base (onDelete: Cascade).
+ */
+export async function deleteListingPermanently(
+  id: string,
+  actor: ListingActor,
+  reason?: string | null
+): Promise<ServiceResult<{ id: string }>> {
+  const listing = await loadForAction(id);
+  if (!listing) return fail(404, "Annonce introuvable");
+  const denied = checkRight(actor, "deletePermanently", listing);
+  if (denied) return denied;
+
+  await prisma.$transaction([
+    eventCreate(listing, "DELETED", actor, reason, { from: listing.status, sourceUrl: listing.sourceUrl }),
+    prisma.listing.delete({ where: { id } })
+  ]);
+  return { ok: true, value: { id } };
+}

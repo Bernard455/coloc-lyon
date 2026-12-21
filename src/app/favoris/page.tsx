@@ -11,8 +11,17 @@ interface GroupOption {
   name: string;
 }
 
+type FavoriteListing = ListingDTO & { available: boolean };
+
+interface FavoriteResponse {
+  listingId: string;
+  listing: unknown | null;
+  listingAvailable: boolean;
+}
+
 export default function FavoritesPage() {
-  const [listings, setListings] = useState<ListingDTO[]>([]);
+  const [listings, setListings] = useState<FavoriteListing[]>([]);
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [groups, setGroups] = useState<GroupOption[]>([]);
   const [shareTarget, setShareTarget] = useState<Record<string, string>>({});
@@ -21,7 +30,15 @@ export default function FavoritesPage() {
   function loadFavorites() {
     fetch("/api/favorites")
       .then((r) => r.json())
-      .then((data) => setListings((data.favorites ?? []).map((f: any) => listingToDTO(f.listing))))
+      .then((data) => {
+        const favorites: FavoriteResponse[] = data.favorites ?? [];
+        setListings(
+          favorites
+            .filter((f) => f.listing)
+            .map((f) => ({ ...listingToDTO(f.listing), available: f.listingAvailable }))
+        );
+        setRemovedIds(favorites.filter((f) => !f.listing).map((f) => f.listingId));
+      })
       .finally(() => setLoading(false));
   }
 
@@ -31,6 +48,14 @@ export default function FavoritesPage() {
       .then((r) => r.json())
       .then((data) => setGroups((data.groups ?? []).map((g: any) => ({ id: g.id, name: g.name }))));
   }, []);
+
+  /** POST /api/favorites bascule le favori : sur un favori existant, il le retire. */
+  async function removeRemovedFavorites() {
+    for (const listingId of removedIds) {
+      await fetch("/api/favorites", { method: "POST", body: JSON.stringify({ listingId }) });
+    }
+    loadFavorites();
+  }
 
   async function shareToGroup(listingId: string) {
     const groupId = shareTarget[listingId];
@@ -65,6 +90,9 @@ export default function FavoritesPage() {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {listings.map((listing) => (
           <div key={listing.id} className="space-y-2">
+            {!listing.available && (
+              <p role="status" className="badge-warning rounded-lg p-2 text-xs font-medium">⚠️ Ce logement n'est plus disponible.</p>
+            )}
             <ListingCard listing={listing} />
             {groups.length > 0 && (
               <div className="flex gap-2">
@@ -90,6 +118,19 @@ export default function FavoritesPage() {
           </div>
         ))}
       </div>
+
+      {removedIds.length > 0 && (
+        <div className="card mt-6 p-4 text-sm">
+          <p className="mb-2 text-gray-500">
+            {removedIds.length === 1
+              ? "1 annonce de tes favoris a été retirée du site."
+              : `${removedIds.length} annonces de tes favoris ont été retirées du site.`}
+          </p>
+          <button onClick={removeRemovedFavorites} className="btn-secondary px-3 py-1.5 text-xs">
+            Les retirer de mes favoris
+          </button>
+        </div>
+      )}
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </main>

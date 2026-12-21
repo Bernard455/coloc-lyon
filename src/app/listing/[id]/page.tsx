@@ -25,9 +25,8 @@ async function getListing(id: string) {
   });
   if (!listing) return null;
   const actor = await getCurrentActor();
-  // createdById sera renseigné après la migration de la phase 1 : en
-  // attendant, aucune annonce n'a de propriétaire (équipe seulement).
-  const access = listingPageAccess(actor, { status: listing.status, createdById: null });
+  // Les annonces antérieures à la phase 1 n'ont pas de propriétaire (createdById nul) : équipe seulement.
+  const access = listingPageAccess(actor, { status: listing.status, createdById: listing.createdById });
   return access === "notFound" ? null : listing;
 }
 

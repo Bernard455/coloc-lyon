@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/auth-helpers";
+import { getCurrentActor } from "@/lib/adminAuth";
+import { favoriteListingView } from "@/lib/listingPermissions";
 
 export const dynamic = "force-dynamic";
 
@@ -30,5 +32,12 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 
   if (!group) return NextResponse.json({ error: "Groupe introuvable" }, { status: 404 });
 
-  return NextResponse.json({ group });
+  // Annonce masquée / archivée : contenu retiré ; louée / expirée : marquée « plus disponible ».
+  const actor = await getCurrentActor();
+  return NextResponse.json({
+    group: {
+      ...group,
+      favorites: group.favorites.map((f) => ({ ...f, ...favoriteListingView(actor, f.listing) }))
+    }
+  });
 }

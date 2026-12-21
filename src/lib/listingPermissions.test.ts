@@ -3,6 +3,7 @@ import {
   ACTION_TARGET_STATUS,
   canManageListing,
   canViewListing,
+  favoriteListingView,
   isListingIndexable,
   isListingOwner,
   listingPageAccess,
@@ -190,5 +191,22 @@ describe("indexation et bandeau", () => {
     expect(listingStatusNotice("RENTED")).toMatch(/plus disponible/);
     expect(listingStatusNotice("EXPIRED")).toMatch(/expiré/);
     expect(listingStatusNotice("HIDDEN")).toMatch(/Masquée/);
+  });
+});
+
+describe("favoriteListingView (favoris et groupes)", () => {
+  it("annonce en ligne : renvoyée et disponible", () => {
+    const l = listing("ACTIVE");
+    expect(favoriteListingView(otherUser, l)).toEqual({ listing: l, listingAvailable: true, listingRemoved: false });
+  });
+
+  it("louée : renvoyée mais « plus disponible »", () => {
+    const l = listing("RENTED");
+    expect(favoriteListingView(otherUser, l)).toEqual({ listing: l, listingAvailable: false, listingRemoved: false });
+  });
+
+  it("masquée : contenu retiré pour un utilisateur, visible par l'équipe", () => {
+    expect(favoriteListingView(otherUser, listing("HIDDEN"))).toEqual({ listing: null, listingAvailable: false, listingRemoved: true });
+    expect(favoriteListingView(moderator, listing("HIDDEN")).listingRemoved).toBe(false);
   });
 });
