@@ -166,7 +166,7 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
           )}
         </section>
 
-        <aside className="space-y-6">
+        <aside className="order-first space-y-6 lg:order-none">
           <div className="card space-y-3 p-4">
             <h2 className="font-semibold">Actions</h2>
             <label className="block text-sm font-medium">

@@ -71,7 +71,7 @@ export default function AdminUtilisateursPage() {
 
       <div className="card mb-6 space-y-1 p-4 text-sm">
         <p><span className="font-semibold">Administrateur</span> : accès complet (contenu du site, synchronisation, rôles, messages, annonces).</p>
-        <p><span className="font-semibold">Modérateur</span> : messages et ajout d'annonces uniquement.</p>
+        <p><span className="font-semibold">Modérateur</span> : messages, ajout et gestion des annonces.</p>
         <p><span className="font-semibold">Utilisateur</span> : aucun accès à l'espace admin.</p>
       </div>
 

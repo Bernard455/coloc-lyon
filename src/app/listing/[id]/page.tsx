@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
-import { getCurrentActor } from "@/lib/adminAuth";
+import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
 
 // Lit la base et la session à chaque requête (visibilité selon la personne connectée).
@@ -45,6 +45,7 @@ export default async function ListingDetailPage({ params }: { params: { id: stri
   const listing = await getListing(params.id);
   if (!listing) notFound();
   const statusNotice = listingStatusNotice(listing.status);
+  const isStaff = await isCurrentUserStaff();
 
   const pricePerPerson = Math.round(listing.totalRent / 100 / Math.max(listing.numberOfRooms, 4));
   const popularity = getPopularityInfo(listing._count?.favorites ?? 0);
@@ -81,6 +82,14 @@ export default async function ListingDetailPage({ params }: { params: { id: stri
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">
         ← Retour aux résultats
       </a>
+
+      {isStaff && (
+        <p className="mb-4">
+          <a href={`/admin/annonces/${listing.id}`} className="btn-secondary text-sm">
+            ⚙️ Gérer cette annonce
+          </a>
+        </p>
+      )}
 
       {statusNotice && (
         <div role="status" className="badge-warning mb-6 rounded-xl2 p-4 text-sm font-medium">

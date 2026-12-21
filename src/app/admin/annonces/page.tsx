@@ -143,6 +143,7 @@ export default function AdminListingsPage() {
                 <th className="p-3">Favoris</th>
                 <th className="p-3">Source</th>
                 <th className="p-3">Modifiée</th>
+                <th className="p-3"></th>
               </tr>
             </thead>
             <tbody>
@@ -161,6 +162,9 @@ export default function AdminListingsPage() {
                   <td className="p-3">{l._count.favorites}</td>
                   <td className="p-3 text-xs">{l.source}</td>
                   <td className="p-3 text-xs text-gray-400">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>
+                  <td className="p-3">
+                    <a href={`/admin/annonces/${l.id}`} className="btn-secondary px-3 py-1 text-xs">Gérer</a>
+                  </td>
                 </tr>
               ))}
             </tbody>
