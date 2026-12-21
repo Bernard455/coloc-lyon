@@ -16,6 +16,10 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - **Demander validation avant** : migration de schéma, nouvelle dépendance, suppression de données, `git push`, décision d'architecture.
 - Une sauvegarde existe : dossier `..\coloc-lyon-SAUVEGARDE-2026-12-21` + tag Git `sauvegarde-avant-claude-2026-12-21`.
 
+## 1 bis. Mode autonome encadré
+
+**À relire au début de chaque session : HANDOFF.md §5.10 « Points d'arrêt obligatoires ».** En résumé : autonomie pour le local réversible (code, tests, `prisma generate`, `migrate status`, commits locaux sur la branche de travail) ; **arrêt obligatoire** avant tout `git push` ou fusion vers `main`, écriture en base ou commande visant la production, SQL destructif, accès aux secrets, migration de schéma (montrer le diff), nouvelle dépendance, choix produit non tranché (2 options), fin d'un lot visible (checklist de test local / en ligne), blocage après 3 essais, refonte visuelle, domaine / cookies / pubs / fiscalité. Format d'arrêt : **Fait** · **Vérifié** · **Ce que j'attends de toi** · **Risque si je me trompe**.
+
 ## 2. Vérification (obligatoire)
 
 | Quand | Commande |
