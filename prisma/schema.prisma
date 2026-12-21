@@ -129,6 +129,7 @@ model Listing {
 
   favorites          Favorite[]
   comparisonItems    ComparisonItem[]
+  reports            ListingReport[]
 
   // Gestion des annonces (phase 1) : propriétaire et dates de masquage / archivage
   createdById        String?
@@ -179,6 +180,7 @@ model User {
   groupsOwned   Group[]        @relation("GroupOwner")
   groupMemberships GroupMember[]
   listingsCreated Listing[] @relation("ListingCreatedBy")
+  reportsHandled ListingReport[] @relation("ReportHandledBy")
   createdAt     DateTime   @default(now())
 }
 
@@ -372,4 +374,40 @@ model ListingEvent {
 
   @@index([listingId, createdAt])
   @@index([createdAt])
+}
+
+enum ReportReason {
+  ALREADY_RENTED
+  SOURCE_REMOVED
+  BROKEN_LINK
+  WRONG_INFO
+  DUPLICATE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+// Signalement d'une annonce par un visiteur ou un utilisateur. Ne change
+// jamais le statut de l'annonce : un modérateur décide. reporterHash est une
+// empreinte d'adresse IP hachée (jamais l'IP), effacée après 30 jours.
+model ListingReport {
+  id           String       @id @default(cuid())
+  listingId    String
+  listing      Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reason       ReportReason
+  comment      String?      @db.Text
+  reporterHash String?
+  status       ReportStatus @default(PENDING)
+  handledById  String?
+  handledBy    User?        @relation("ReportHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt    DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([listingId, createdAt])
+  @@index([status, createdAt])
+  @@index([reporterHash, createdAt])
 }

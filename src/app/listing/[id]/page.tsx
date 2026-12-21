@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { ScoreBadge } from "@/components/ScoreBadge";
+import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
@@ -164,6 +165,7 @@ export default async function ListingDetailPage({ params }: { params: { id: stri
               Voir l'annonce originale
             </a>
           </p>
+          {listing.status === "ACTIVE" && <ReportListingButton listingId={listing.id} />}
         </div>
 
         <aside className="h-fit space-y-4 rounded-xl2 border border-gray-100 p-5 dark:border-gray-800">

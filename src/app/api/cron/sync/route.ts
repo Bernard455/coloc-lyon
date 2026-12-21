@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { runIngestion } from "@/scrapers/runIngestion";
+import { fingerprintCutoff } from "@/lib/listingReports";
 import { isSyncDue, minutesUntilDue, type SyncFrequency } from "@/lib/syncSchedule";
 
 // Cette route interroge/écrit en base à chaque appel (par le cron ou
@@ -28,6 +29,17 @@ export async function GET(req: NextRequest) {
     if (auth !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
     }
+  }
+
+  // Chaque jour, même si la synchronisation est désactivée : efface les
+  // empreintes de signalement de plus de 30 jours (le signalement reste).
+  try {
+    await prisma.listingReport.updateMany({
+      where: { reporterHash: { not: null }, createdAt: { lt: fingerprintCutoff(new Date()) } },
+      data: { reporterHash: null }
+    });
+  } catch (err) {
+    console.error("[signalements] Effacement des empreintes impossible", err);
   }
 
   const settings = await prisma.syncSettings.upsert({

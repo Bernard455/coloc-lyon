@@ -3,6 +3,7 @@ import {
   checkReportLimits,
   countDistinctReporters,
   fingerprintCutoff,
+  groupReportsByListing,
   isHoneypotFilled,
   isPriorityReport,
   reportInputSchema,
@@ -79,5 +80,18 @@ describe("seuil prioritaire (3 personnes en 7 jours)", () => {
 describe("fingerprintCutoff", () => {
   it("efface après 30 jours", () => {
     expect(fingerprintCutoff(now).toISOString()).toBe("2026-11-22T12:00:00.000Z");
+  });
+});
+
+describe("groupReportsByListing", () => {
+  it("regroupe par annonce : prioritaires d'abord, puis les plus anciens", () => {
+    const q = (id: string, listingId: string, hoursAgo: number, hash: string) => ({ id, ...report(listingId, hoursAgo, hash) });
+    const groups = groupReportsByListing(
+      [q("1", "recent", 1, "a"), q("2", "ancien", 100, "a"), q("3", "urgent", 1, "a"), q("4", "urgent", 1, "b"), q("5", "urgent", 1, "c")],
+      now
+    );
+    expect(groups.map((g) => g.listingId)).toEqual(["urgent", "ancien", "recent"]);
+    expect(groups[0]).toMatchObject({ priority: true, distinctReporters: 3 });
+    expect(groups[1].priority).toBe(false);
   });
 });

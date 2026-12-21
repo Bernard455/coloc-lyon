@@ -90,3 +90,30 @@ export function isPriorityReport(reports: PastReport[], now: Date): boolean {
 export function fingerprintCutoff(now: Date): Date {
   return new Date(now.getTime() - FINGERPRINT_RETENTION_MS);
 }
+
+export interface QueuedReport extends PastReport {
+  id: string;
+}
+
+export interface ReportGroup<R extends QueuedReport> {
+  listingId: string;
+  reports: R[];
+  distinctReporters: number;
+  priority: boolean;
+}
+
+/**
+ * File de modération : un groupe par annonce, les prioritaires d'abord,
+ * puis les plus anciens signalements en attente.
+ */
+export function groupReportsByListing<R extends QueuedReport>(reports: R[], now: Date): ReportGroup<R>[] {
+  const byListing = new Map<string, R[]>();
+  for (const r of reports) byListing.set(r.listingId, [...(byListing.get(r.listingId) ?? []), r]);
+  const oldest = (g: ReportGroup<R>) => Math.min(...g.reports.map((r) => r.createdAt.getTime()));
+  return Array.from(byListing, ([listingId, list]) => ({
+    listingId,
+    reports: list,
+    distinctReporters: countDistinctReporters(list, now),
+    priority: isPriorityReport(list, now)
+  })).sort((a, b) => Number(b.priority) - Number(a.priority) || oldest(a) - oldest(b));
+}
