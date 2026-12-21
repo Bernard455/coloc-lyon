@@ -28,6 +28,21 @@ export async function getCurrentRole(): Promise<AppRole> {
   }
 }
 
+/**
+ * Personne qui consulte ou agit, pour les règles de listingPermissions.ts.
+ * userId nul = visiteur non connecté.
+ */
+export async function getCurrentActor(): Promise<{ userId: string | null; role: AppRole }> {
+  const role = await getCurrentRole();
+  try {
+    const session = await getServerSession(authOptions);
+    const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
+    return { userId, role };
+  } catch {
+    return { userId: null, role };
+  }
+}
+
 /** Accès complet (contenu du site, synchronisation, gestion des rôles). */
 export async function isCurrentUserAdmin(): Promise<boolean> {
   return isAdminRole(await getCurrentRole());

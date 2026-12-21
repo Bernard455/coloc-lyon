@@ -5,7 +5,16 @@ import { prisma } from "@/lib/db";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
+import { getCurrentActor } from "@/lib/adminAuth";
+import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
 
+// Lit la base et la session à chaque requête (visibilité selon la personne connectée).
+export const dynamic = "force-dynamic";
+
+/**
+ * Renvoie l'annonce seulement si la personne connectée a le droit de la
+ * voir (voir listingPageAccess) ; null sinon, pour ne rien divulguer.
+ */
 async function getListing(id: string) {
   const listing = await prisma.listing.findUnique({
     where: { id },
@@ -14,22 +23,29 @@ async function getListing(id: string) {
       _count: { select: { favorites: true } }
     }
   });
-  return listing;
+  if (!listing) return null;
+  const actor = await getCurrentActor();
+  // createdById sera renseigné après la migration de la phase 1 : en
+  // attendant, aucune annonce n'a de propriétaire (équipe seulement).
+  const access = listingPageAccess(actor, { status: listing.status, createdById: null });
+  return access === "notFound" ? null : listing;
 }
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const listing = await getListing(params.id);
-  if (!listing) return { title: "Annonce introuvable" };
+  if (!listing) return { title: "Annonce introuvable", robots: { index: false } };
   return {
     title: listing.title,
     description: listing.description.slice(0, 155),
-    openGraph: { images: listing.mainPhotoUrl ? [listing.mainPhotoUrl] : [] }
+    openGraph: { images: listing.mainPhotoUrl ? [listing.mainPhotoUrl] : [] },
+    robots: isListingIndexable(listing.status) ? undefined : { index: false, follow: false }
   };
 }
 
 export default async function ListingDetailPage({ params }: { params: { id: string } }) {
   const listing = await getListing(params.id);
   if (!listing) notFound();
+  const statusNotice = listingStatusNotice(listing.status);
 
   const pricePerPerson = Math.round(listing.totalRent / 100 / Math.max(listing.numberOfRooms, 4));
   const popularity = getPopularityInfo(listing._count?.favorites ?? 0);
@@ -66,6 +82,12 @@ export default async function ListingDetailPage({ params }: { params: { id: stri
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">
         ← Retour aux résultats
       </a>
+
+      {statusNotice && (
+        <div role="status" className="badge-warning mb-6 rounded-xl2 p-4 text-sm font-medium">
+          ⚠️ {statusNotice}
+        </div>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-2 overflow-hidden rounded-xl2 sm:grid-cols-4">
         {(listing.photos.length ? listing.photos : [{ url: "", id: "placeholder" }]).slice(0, 4).map((photo, i) => (

@@ -15,23 +15,51 @@ const ROWS: { label: string; get: (l: ListingDTO) => React.ReactNode }[] = [
   { label: "Score qualité", get: (l) => (l.qualityScore !== null ? `${l.qualityScore}/100` : "—") }
 ];
 
+type ComparedListing = ListingDTO & { available: boolean };
+
+interface DetailResponse {
+  listing?: ListingDTO;
+  available?: boolean;
+}
+
 export default function ComparatorPage() {
-  const [listings, setListings] = useState<ListingDTO[]>([]);
+  const [listings, setListings] = useState<ComparedListing[]>([]);
+  const [missingCount, setMissingCount] = useState(0);
 
   useEffect(() => {
     // Dans une vraie implémentation, cette page lit les IDs sélectionnés
     // (query string ou état partagé) puis fetch /api/listings?ids=...
     const params = new URLSearchParams(window.location.search);
-    const ids = params.get("ids")?.split(",") ?? [];
+    const ids = params.get("ids")?.split(",").filter(Boolean) ?? [];
     if (ids.length === 0) return;
-    Promise.all(ids.map((id) => fetch(`/api/listings/${id}`).then((r) => r.json())))
-      .then((results) => setListings(results.map((r) => r.listing).filter(Boolean)));
+    Promise.all(
+      ids.map((id) =>
+        fetch(`/api/listings/${encodeURIComponent(id)}`)
+          .then((r) => (r.ok ? (r.json() as Promise<DetailResponse>) : null))
+          .catch(() => null)
+      )
+    ).then((results) => {
+      const found: ComparedListing[] = [];
+      for (const r of results) {
+        if (r?.listing) found.push({ ...r.listing, available: r.available !== false });
+      }
+      setListings(found);
+      setMissingCount(ids.length - found.length);
+    });
   }, []);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
       <h1 className="mb-6 text-2xl font-bold">⚖️ Comparateur de logements</h1>
+
+      {missingCount > 0 && (
+        <p role="status" className="badge-warning mb-4 rounded-xl2 p-3 text-sm">
+          {missingCount === 1
+            ? "1 logement sélectionné n'est plus disponible sur le site."
+            : `${missingCount} logements sélectionnés ne sont plus disponibles sur le site.`}
+        </p>
+      )}
 
       {listings.length === 0 ? (
         <p className="text-gray-500">
@@ -44,7 +72,10 @@ export default function ComparatorPage() {
               <tr className="border-b border-gray-100 dark:border-gray-800">
                 <th className="p-3 text-left text-gray-400"></th>
                 {listings.map((l) => (
-                  <th key={l.id} className="p-3 text-left font-semibold">{l.title}</th>
+                  <th key={l.id} className={`p-3 text-left font-semibold ${l.available ? "" : "text-gray-400"}`}>
+                    <a href={`/listing/${l.id}`} className="hover:underline">{l.title}</a>
+                    {!l.available && <span className="badge-warning ml-2 badge">Plus disponible</span>}
+                  </th>
                 ))}
               </tr>
             </thead>
