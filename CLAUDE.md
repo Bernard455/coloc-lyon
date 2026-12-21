@@ -6,9 +6,11 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 ## 1. Règles absolues (base, secrets, Git)
 
-- **`DATABASE_URL` du `.env` local pointe vers la base de PRODUCTION** (hôte `*.neon.tech`) tant qu'une branche Neon de dev n'est pas configurée. Donc :
-  - aucune migration, aucun `db:seed`, `ingest`, script d'écriture, ni Prisma Studio en écriture **sans accord explicite de Bernard dans le chat** ;
-  - avant toute commande Prisma qui touche la base : afficher **l'hôte seulement** (`grep -E '^DATABASE_URL=' .env | sed -E 's#.*@([^/:?"]+).*#\1#'`), jamais les identifiants.
+- **Depuis le 2026-12-21, `DATABASE_URL` du `.env` local pointe vers la branche Neon « dev »** (serveur `ep-misty-credit-agi98mqz`, connexion directe sans `-pooler`). C'est la **seule base autorisée** pour les migrations et écritures de développement. Donc :
+  - avant toute commande Prisma qui touche la base : lancer `npx prisma migrate status` et vérifier que le serveur affiché contient `ep-misty-credit-agi98mqz` ; **sinon, s'arrêter et prévenir Bernard**. Ne jamais afficher les identifiants ni lire `.env` ;
+  - appliquer une migration avec `npx prisma migrate deploy` (jamais de reset) après génération du SQL par `prisma migrate diff` et accord de Bernard ;
+  - migrations, `db:seed`, `ingest`, Prisma Studio en écriture : **accord explicite de Bernard dans le chat**.
+- **Production** : toute migration y est appliquée **séparément**, avec accord explicite de Bernard au moment du déploiement, et **avant** de pousser le code qui utilise les nouveaux champs. Migration en attente pour la production : `20261221203011_add_listing_management`. **Ne pas pousser `main` tant qu'elle n'est pas appliquée en production** : le client Prisma lit toutes les colonnes de `Listing`, donc les pages d'annonces planteraient (colonnes absentes).
 - **Interdits** : `prisma migrate reset`, `prisma db push` (toute forme), `DROP`, suppression en masse, `git push --force`. Si `prisma migrate dev` signale un « drift » et propose un reset → **refuser et prévenir**.
 - Ne jamais lire, afficher, copier ni committer `.env` / `.env.*` (seul `.env.example` est suivi). Aucune valeur secrète dans un fichier, une réponse ou un commit.
 - **Demander validation avant** : migration de schéma, nouvelle dépendance, suppression de données, `git push`, décision d'architecture.
@@ -23,7 +25,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-21 : tsc propre, **57 tests / 10 fichiers** verts.
+- État de référence au 2026-12-21 : tsc propre, **94 tests / 12 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 

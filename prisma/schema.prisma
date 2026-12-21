@@ -23,6 +23,8 @@ enum ListingStatus {
   RENTED
   SUSPICIOUS // détecté par l'IA comme potentiellement frauduleux
   PENDING_REVIEW
+  HIDDEN // masquée par la modération (restaurable)
+  ARCHIVED // « supprimée » par le propriétaire ou l'équipe (restaurable)
 }
 
 enum FourthRoomStatus {
@@ -128,6 +130,12 @@ model Listing {
   favorites          Favorite[]
   comparisonItems    ComparisonItem[]
 
+  // Gestion des annonces (phase 1) : propriétaire et dates de masquage / archivage
+  createdById        String?
+  createdBy          User?             @relation("ListingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  hiddenAt           DateTime?
+  archivedAt         DateTime?
+
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -138,6 +146,7 @@ model Listing {
   @@index([propertyType])
   @@index([status])
   @@index([dedupeClusterId])
+  @@index([createdById])
 }
 
 model Photo {
@@ -169,6 +178,7 @@ model User {
   sessions      Session[]
   groupsOwned   Group[]        @relation("GroupOwner")
   groupMemberships GroupMember[]
+  listingsCreated Listing[] @relation("ListingCreatedBy")
   createdAt     DateTime   @default(now())
 }
 
@@ -326,4 +336,40 @@ model SiteContent {
   faqItems       Json     @default("[]")
   legalUpdatedAt String   @default("") // format YYYY-MM-DD, affichée sur Confidentialité et CGU
   updatedAt      DateTime @updatedAt
+}
+enum ListingEventType {
+  CREATED
+  UPDATED
+  MARKED_UNAVAILABLE
+  ARCHIVED
+  HIDDEN
+  RESTORED
+  DELETED
+  REPORTED
+  STATUS_CHANGED
+}
+
+enum ActorKind {
+  SYSTEM
+  USER
+  MODERATOR
+  ADMIN
+}
+
+// Journal des actions sur les annonces (conservé 12 mois). listingId est une
+// simple chaîne SANS clé étrangère et listingTitle un instantané du titre :
+// l'historique survit à une suppression définitive de l'annonce.
+model ListingEvent {
+  id           String           @id @default(cuid())
+  listingId    String
+  listingTitle String
+  type         ListingEventType
+  actorId      String?
+  actorKind    ActorKind
+  reason       String?          @db.Text
+  metadata     Json             @default("{}")
+  createdAt    DateTime         @default(now())
+
+  @@index([listingId, createdAt])
+  @@index([createdAt])
 }
