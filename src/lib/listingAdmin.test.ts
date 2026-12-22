@@ -40,20 +40,21 @@ describe("parseAdminListingQuery", () => {
   const parse = (qs: string) => parseAdminListingQuery(new URLSearchParams(qs), sources);
 
   it("valeurs par défaut", () => {
-    expect(parse("")).toEqual({ status: null, source: null, q: null, page: 1 });
+    expect(parse("")).toEqual({ status: null, source: null, freshness: null, q: null, page: 1 });
   });
 
   it("lit des filtres valides", () => {
-    expect(parse("status=HIDDEN&source=PAP&q=%20Croix-Rousse%20&page=3")).toEqual({
+    expect(parse("status=HIDDEN&source=PAP&freshness=TO_VERIFY&q=%20Croix-Rousse%20&page=3")).toEqual({
       status: "HIDDEN",
       source: "PAP",
+      freshness: "TO_VERIFY",
       q: "Croix-Rousse",
       page: 3
     });
   });
 
   it("ignore les valeurs invalides", () => {
-    expect(parse("status=DELETED&source=XXX&page=-2")).toEqual({ status: null, source: null, q: null, page: 1 });
+    expect(parse("status=DELETED&source=XXX&freshness=XXX&page=-2")).toEqual({ status: null, source: null, freshness: null, q: null, page: 1 });
     expect(parse("page=abc").page).toBe(1);
   });
 

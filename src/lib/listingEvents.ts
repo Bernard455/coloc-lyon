@@ -48,6 +48,7 @@ const ACTION_EVENT: Partial<Record<ListingAction, ListingEventType>> = {
   archive: "ARCHIVED",
   hide: "HIDDEN",
   restore: "RESTORED",
+  confirmAvailable: "STATUS_CHANGED",
   deletePermanently: "DELETED",
   report: "REPORTED"
 };

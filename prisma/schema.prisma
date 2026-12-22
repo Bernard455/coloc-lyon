@@ -27,6 +27,23 @@ enum ListingStatus {
   ARCHIVED // « supprimée » par le propriétaire ou l'équipe (restaurable)
 }
 
+// Fiabilité, indépendante du statut : ne masque jamais une annonce.
+enum ListingFreshness {
+  OK
+  TO_VERIFY
+  LIKELY_OBSOLETE
+}
+
+// Résultat technique d'une vérification de lien (utilisé à partir de la phase 4).
+enum LinkCheckOutcome {
+  OK
+  REDIRECT
+  NOT_FOUND
+  BLOCKED
+  TIMEOUT
+  UNKNOWN
+}
+
 enum FourthRoomStatus {
   UNKNOWN          // ❓ à vérifier auprès du propriétaire
   COMPATIBLE       // ✅ compatible 4 colocataires (salon convertible / bail l'autorise)
@@ -137,6 +154,12 @@ model Listing {
   hiddenAt           DateTime?
   archivedAt         DateTime?
 
+  // Fiabilité (phase 3) : nextCheckAt sert de file d'attente au cron quotidien
+  freshness          ListingFreshness  @default(OK)
+  lastVerifiedAt     DateTime?
+  nextCheckAt        DateTime?
+  lastCheckOutcome   LinkCheckOutcome?
+
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -148,6 +171,7 @@ model Listing {
   @@index([status])
   @@index([dedupeClusterId])
   @@index([createdById])
+  @@index([status, nextCheckAt])
 }
 
 model Photo {

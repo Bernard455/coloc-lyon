@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { LISTING_STATUSES, LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import { LISTING_SOURCES } from "@/lib/listingInput";
+import { FRESHNESS_LABELS, type ListingFreshness } from "@/lib/listingFreshness";
 
 interface AdminListingRow {
   id: string;
   title: string;
   city: string;
   status: ListingVisibilityStatus;
+  freshness: ListingFreshness;
   source: string;
   totalRentEuros: number;
   qualityScore: number | null;
@@ -40,6 +42,7 @@ const STATUS_BADGE: Record<ListingVisibilityStatus, string> = {
 export default function AdminListingsPage() {
   const [status, setStatus] = useState("");
   const [source, setSource] = useState("");
+  const [freshness, setFreshness] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ListResponse | null>(null);
@@ -52,6 +55,7 @@ export default function AdminListingsPage() {
     const params = new URLSearchParams();
     if (status) params.set("status", status);
     if (source) params.set("source", source);
+    if (freshness) params.set("freshness", freshness);
     if (q.trim()) params.set("q", q.trim());
     params.set("page", String(page));
     fetch(`/api/admin/listings?${params.toString()}`)
@@ -62,7 +66,7 @@ export default function AdminListingsPage() {
       .then(setData)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "Erreur de chargement"))
       .finally(() => setLoading(false));
-  }, [status, source, q, page]);
+  }, [status, source, freshness, q, page]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -93,7 +97,7 @@ export default function AdminListingsPage() {
         </div>
       )}
 
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm font-medium">
           Recherche
           <input
@@ -123,6 +127,17 @@ export default function AdminListingsPage() {
           >
             <option value="">Toutes</option>
             {LISTING_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium">
+          Fiabilité (en ligne)
+          <select
+            value={freshness}
+            onChange={(e) => { setFreshness(e.target.value); setPage(1); }}
+            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+          >
+            <option value="">Toutes</option>
+            {Object.entries(FRESHNESS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
       </div>
@@ -155,6 +170,7 @@ export default function AdminListingsPage() {
                   </td>
                   <td className="p-3">
                     <span className={`badge ${STATUS_BADGE[l.status]}`}>{LISTING_STATUS_LABELS[l.status]}</span>
+                    {l.status === "ACTIVE" && l.freshness !== "OK" && <span className="badge badge-warning ml-1">{FRESHNESS_LABELS[l.freshness]}</span>}
                     {l.isSuspicious && <span className="badge badge-danger ml-1">⚠️</span>}
                   </td>
                   <td className="p-3">{l.totalRentEuros} €</td>

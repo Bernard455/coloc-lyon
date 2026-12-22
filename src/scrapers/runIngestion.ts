@@ -10,9 +10,15 @@
  * upsert en base → déduplication inter-sources.
  * Nouveauté : les annonces d'une source qui ne réapparaissent plus dans un
  * run réussi sont marquées EXPIRED (au lieu de rester ACTIVE indéfiniment).
+ * Chaque changement de statut est journalisé, et une décision de l'équipe
+ * n'est jamais annulée (règles testées dans src/lib/ingestionRules.ts).
  */
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { listingsToExpire, statusAfterSync } from "@/lib/ingestionRules";
+import { buildListingEvent, type ListingEventType } from "@/lib/listingEvents";
+import { TO_VERIFY_AFTER_DAYS } from "@/lib/listingFreshness";
 import { manualAdapter } from "./adapters/manual";
 import { jinkaAdapter } from "./adapters/jinka.example";
 import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
@@ -20,6 +26,12 @@ import { clusterDuplicates, type DedupeCandidate } from "@/lib/dedupe";
 import type { SourceAdapter } from "./types";
 
 const ADAPTERS: SourceAdapter[] = [manualAdapter, jinkaAdapter];
+
+/** Événement automatique (SYSTEM) de la synchronisation. */
+function syncEvent(listing: { id: string; title: string }, type: ListingEventType, from: string, to: string, source: string) {
+  const event = buildListingEvent({ listing, type, actor: null, metadata: { from, to, source } });
+  return { ...event, metadata: event.metadata as Prisma.InputJsonValue };
+}
 
 export interface IngestionSummary {
   perSource: Array<{ source: string; configured: boolean; found: number; created: number; expired: number; error?: string }>;
@@ -94,8 +106,14 @@ export async function runIngestion(): Promise<IngestionSummary> {
           requestsUpfrontPaymentKeywords: /virement|paiement.{0,20}avant.{0,20}visite|western union/i.test(item.description)
         });
 
-        await prisma.listing.upsert({
-          where: { source_sourceListingId: { source: item.source, sourceListingId: item.sourceListingId } },
+        const key = { source_sourceListingId: { source: item.source, sourceListingId: item.sourceListingId } };
+        const existing = await prisma.listing.findUnique({ where: key, select: { id: true, title: true, status: true, freshness: true } });
+        const nextStatus = existing ? statusAfterSync(existing.status) : "ACTIVE";
+        const cameBack = existing !== null && nextStatus !== existing.status;
+        const verifiedAt = adapter.confirmsAvailability ? new Date() : undefined;
+
+        const upsert = prisma.listing.upsert({
+          where: key,
           create: {
             title: item.title,
             description: item.description,
@@ -132,6 +150,7 @@ export async function runIngestion(): Promise<IngestionSummary> {
             isSuspicious: suspicion.isSuspicious,
             suspiciousReasons: suspicion.reasons,
             status: "ACTIVE",
+            lastVerifiedAt: verifiedAt,
             fourthRoomStatus: item.numberOfRooms >= 4 ? "COMPATIBLE" : "UNKNOWN"
           },
           update: {
@@ -144,10 +163,22 @@ export async function runIngestion(): Promise<IngestionSummary> {
             scoreBreakdown: scoreBreakdown as any,
             isSuspicious: suspicion.isSuspicious,
             suspiciousReasons: suspicion.reasons,
-            status: "ACTIVE",
+            // Statut écrit seulement pour une annonce expirée qui réapparaît.
+            ...(cameBack ? { status: nextStatus } : {}),
+            lastVerifiedAt: verifiedAt,
+            // Source à jour : l'annonce douteuse est réexaminée au prochain passage.
+            ...((verifiedAt && existing?.freshness !== "OK") || cameBack ? { nextCheckAt: null } : {}),
             updatedAt: new Date()
           }
         });
+        if (existing && cameBack) {
+          await prisma.$transaction([
+            upsert,
+            prisma.listingEvent.create({ data: syncEvent(existing, "RESTORED", existing.status, nextStatus, adapter.source) })
+          ]);
+        } else {
+          await upsert;
+        }
         created++;
       }
 
@@ -155,14 +186,31 @@ export async function runIngestion(): Promise<IngestionSummary> {
       // du site) plutôt que laissées actives indéfiniment. Ne s'applique
       // qu'aux sources dont le run a réussi, pour ne jamais vider la base
       // à cause d'une panne temporaire d'une source.
-      const expireResult = await prisma.listing.updateMany({
-        where: {
-          source: adapter.source,
-          status: "ACTIVE",
-          sourceListingId: { notIn: seenIds }
-        },
-        data: { status: "EXPIRED" }
+      const activeFromSource = await prisma.listing.findMany({
+        where: { source: adapter.source, status: "ACTIVE" },
+        select: { id: true, title: true, sourceListingId: true }
       });
+      const staffConfirmations = await prisma.listingEvent.findMany({
+        where: {
+          listingId: { in: activeFromSource.map((l) => l.id) },
+          type: { in: ["RESTORED", "STATUS_CHANGED"] },
+          actorKind: { in: ["ADMIN", "MODERATOR"] },
+          createdAt: { gte: new Date(Date.now() - TO_VERIFY_AFTER_DAYS * 24 * 60 * 60 * 1000) }
+        },
+        select: { listingId: true }
+      });
+      const toExpire = listingsToExpire(activeFromSource, seenIds, new Set(staffConfirmations.map((e) => e.listingId)));
+      if (toExpire.length > 0) {
+        await prisma.$transaction([
+          prisma.listing.updateMany({
+            where: { id: { in: toExpire.map((l) => l.id) }, status: "ACTIVE" },
+            data: { status: "EXPIRED" }
+          }),
+          prisma.listingEvent.createMany({
+            data: toExpire.map((l) => syncEvent(l, "STATUS_CHANGED", "ACTIVE", "EXPIRED", adapter.source))
+          })
+        ]);
+      }
 
       await prisma.ingestionLog.update({
         where: { id: log.id },
@@ -174,7 +222,7 @@ export async function runIngestion(): Promise<IngestionSummary> {
         configured: true,
         found: raw.length,
         created,
-        expired: expireResult.count
+        expired: toExpire.length
       });
     } catch (err) {
       console.error(`[ingest] ${adapter.source} — erreur`, err);

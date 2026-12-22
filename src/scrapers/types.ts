@@ -38,6 +38,11 @@ export interface SourceAdapter {
   source: SourcePlatform;
   /** true si la source est correctement configurée (clé API présente, etc.) */
   isConfigured(): boolean;
+  /**
+   * true si la présence d'une annonce prouve qu'elle est encore disponible
+   * (flux partenaire à jour). À laisser absent pour un fichier statique.
+   */
+  confirmsAvailability?: boolean;
   /** Récupère les annonces brutes pour une zone donnée. */
   fetchListings(params: { cities: string[] }): Promise<RawListing[]>;
 }

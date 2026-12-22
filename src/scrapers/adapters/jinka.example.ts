@@ -14,6 +14,7 @@ import type { SourceAdapter, RawListing } from "../types";
 
 export const jinkaAdapter: SourceAdapter = {
   source: "JINKA",
+  confirmsAvailability: true,
 
   isConfigured() {
     return Boolean(process.env.JINKA_API_KEY);

@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   const actor = await getCurrentActor();
   const info = { status: listing.status, createdById: listing.createdById };
   const permissions = Object.fromEntries(
-    (["edit", "markUnavailable", "archive", "hide", "restore", "deletePermanently"] as const).map((a) => [
+    (["edit", "markUnavailable", "archive", "hide", "restore", "confirmAvailable", "deletePermanently"] as const).map((a) => [
       a,
       canManageListing(actor, a, info)
     ])

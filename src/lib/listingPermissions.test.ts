@@ -210,3 +210,11 @@ describe("favoriteListingView (favoris et groupes)", () => {
     expect(favoriteListingView(moderator, listing("HIDDEN")).listingRemoved).toBe(false);
   });
 });
+
+describe("confirmAvailable", () => {
+  it("réservé à l'équipe, sur une annonce en ligne", () => {
+    expect(can(admin, "confirmAvailable", listing("ACTIVE"))).toBe(true);
+    expect(can(admin, "confirmAvailable", listing("HIDDEN"))).toBe(false);
+    expect(can({ userId: null, role: "USER" }, "confirmAvailable", listing("ACTIVE"))).toBe(false);
+  });
+});

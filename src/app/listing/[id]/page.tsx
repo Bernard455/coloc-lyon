@@ -7,6 +7,7 @@ import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
+import { freshnessNotice } from "@/lib/listingFreshness";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
 
 // Lit la base et la session à chaque requête (visibilité selon la personne connectée).
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function ListingDetailPage({ params }: { params: { id: string } }) {
   const listing = await getListing(params.id);
   if (!listing) notFound();
-  const statusNotice = listingStatusNotice(listing.status);
+  const statusNotice = listingStatusNotice(listing.status) ?? freshnessNotice(listing.freshness);
   const isStaff = await isCurrentUserStaff();
 
   const pricePerPerson = Math.round(listing.totalRent / 100 / Math.max(listing.numberOfRooms, 4));

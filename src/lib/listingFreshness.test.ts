@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateFreshness } from "./listingFreshness";
+import { evaluateFreshness, freshnessNotice, parseFreshness } from "./listingFreshness";
 
 const now = new Date("2026-12-22T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,5 +32,21 @@ describe("evaluateFreshness", () => {
     expect(evaluate(10).nextCheckAt).toEqual(new Date(now.getTime() + 35 * DAY));
     expect(evaluate(45).nextCheckAt).toEqual(new Date(now.getTime() + 45 * DAY));
     expect(evaluate(400).nextCheckAt).toEqual(new Date(now.getTime() + 30 * DAY));
+  });
+});
+
+describe("freshnessNotice", () => {
+  it("n'avertit les visiteurs que si l'annonce est probablement obsolète", () => {
+    expect(freshnessNotice("OK")).toBeNull();
+    expect(freshnessNotice("TO_VERIFY")).toBeNull();
+    expect(freshnessNotice("LIKELY_OBSOLETE")).toContain("90 jours");
+  });
+});
+
+describe("parseFreshness", () => {
+  it("n'accepte que les valeurs connues", () => {
+    expect(parseFreshness("TO_VERIFY")).toBe("TO_VERIFY");
+    expect(parseFreshness("toString")).toBeNull();
+    expect(parseFreshness(null)).toBeNull();
   });
 });

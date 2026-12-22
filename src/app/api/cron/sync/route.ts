@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { runIngestion } from "@/scrapers/runIngestion";
 import { fingerprintCutoff } from "@/lib/listingReports";
+import { refreshDueListings } from "@/lib/freshnessService";
 import { isSyncDue, minutesUntilDue, type SyncFrequency } from "@/lib/syncSchedule";
 
 // Cette route interroge/écrit en base à chaque appel (par le cron ou
@@ -42,6 +43,15 @@ export async function GET(req: NextRequest) {
     console.error("[signalements] Effacement des empreintes impossible", err);
   }
 
+  // Fiabilité : examine les annonces arrivées à échéance, par lots. Un échec
+  // ici n'empêche pas la synchronisation ; le lot sera repris le lendemain.
+  let freshness: { examined: number; changed: number } | null = null;
+  try {
+    freshness = await refreshDueListings(new Date());
+  } catch (err) {
+    console.error("[fiabilite] Examen des annonces impossible", err);
+  }
+
   const settings = await prisma.syncSettings.upsert({
     where: { id: SETTINGS_ID },
     create: { id: SETTINGS_ID },
@@ -49,7 +59,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (!settings.enabled) {
-    return NextResponse.json({ skipped: true, reason: "Synchronisation désactivée" });
+    return NextResponse.json({ skipped: true, reason: "Synchronisation désactivée", freshness });
   }
 
   const intervalDue = isSyncDue(settings.frequency as SyncFrequency, settings.lastRunAt);
@@ -57,7 +67,8 @@ export async function GET(req: NextRequest) {
   if (!intervalDue) {
     return NextResponse.json({
       skipped: true,
-      reason: `Prochaine synchronisation dans ${minutesUntilDue(settings.frequency as SyncFrequency, settings.lastRunAt)} min`
+      reason: `Prochaine synchronisation dans ${minutesUntilDue(settings.frequency as SyncFrequency, settings.lastRunAt)} min`,
+      freshness
     });
   }
 
@@ -72,7 +83,7 @@ export async function GET(req: NextRequest) {
       where: { id: SETTINGS_ID },
       data: { lastRunStatus: "success", lastRunAt: new Date() }
     });
-    return NextResponse.json({ skipped: false, summary });
+    return NextResponse.json({ skipped: false, summary, freshness });
   } catch (err) {
     await prisma.syncSettings.update({
       where: { id: SETTINGS_ID },

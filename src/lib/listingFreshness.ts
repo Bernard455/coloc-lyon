@@ -23,6 +23,16 @@ export const FRESHNESS_LABELS: Record<ListingFreshness, string> = {
   LIKELY_OBSOLETE: "Probablement obsolète"
 };
 
+export function parseFreshness(value: unknown): ListingFreshness | null {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(FRESHNESS_LABELS, value) ? (value as ListingFreshness) : null;
+}
+
+/** Avertissement affiché aux visiteurs sur une annonce en ligne, ou null. */
+export function freshnessNotice(freshness: ListingFreshness): string | null {
+  if (freshness !== "LIKELY_OBSOLETE") return null;
+  return `Cette annonce n'a pas été confirmée depuis plus de ${LIKELY_OBSOLETE_AFTER_DAYS} jours : le logement n'est peut-être plus disponible.`;
+}
+
 export interface FreshnessInput {
   createdAt: Date;
   /** Dernière confirmation (équipe ou source partenaire), null si jamais confirmée. */

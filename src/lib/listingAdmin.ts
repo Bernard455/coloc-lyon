@@ -9,6 +9,7 @@ import {
   type ListingAction,
   type ListingVisibilityStatus
 } from "@/lib/listingPermissions";
+import { parseFreshness, type ListingFreshness } from "@/lib/listingFreshness";
 
 /** Actions qui changent le statut d'une annonce (hors suppression définitive). */
 export type StatusAction = "markUnavailable" | "archive" | "hide" | "restore";
@@ -58,6 +59,7 @@ export const MAX_SEARCH_LENGTH = 100;
 export interface AdminListingQuery {
   status: ListingVisibilityStatus | null;
   source: string | null;
+  freshness: ListingFreshness | null;
   q: string | null;
   page: number;
 }
@@ -70,6 +72,7 @@ export function parseAdminListingQuery(params: URLSearchParams, sources: readonl
   return {
     status: parseListingStatus(params.get("status")),
     source: rawSource && sources.includes(rawSource) ? rawSource : null,
+    freshness: parseFreshness(params.get("freshness")),
     q: rawQ || null,
     page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.min(rawPage, 10_000) : 1
   };

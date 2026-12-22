@@ -51,6 +51,7 @@ export type ListingAction =
   | "archive"
   | "hide"
   | "restore"
+  | "confirmAvailable"
   | "handleReports"
   | "deletePermanently"
   | "viewHistory";
@@ -193,6 +194,11 @@ export function canManageListing(
     case "restore":
       if (!staff) return deny("Action réservée à l'équipe de modération");
       if (listing.status === "ACTIVE") return deny("L'annonce est déjà en ligne");
+      return allow;
+
+    case "confirmAvailable":
+      if (!staff) return deny("Action réservée à l'équipe de modération");
+      if (listing.status !== "ACTIVE") return deny("Seule une annonce en ligne peut être confirmée");
       return allow;
 
     case "handleReports":

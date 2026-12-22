@@ -14,6 +14,8 @@ import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
 import { canManageListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
+import { evaluateFreshness } from "@/lib/listingFreshness";
+import { MANUAL_FORM_ID_PREFIX } from "@/lib/ingestionRules";
 import { listingColumnsFromInput, photosChanged, type ListingInput } from "@/lib/listingInput";
 
 export type ServiceResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
@@ -91,7 +93,7 @@ export async function createListing(data: ListingInput, actor: ListingActor) {
         ...quality,
         createdById: actor.userId,
         photos: { create: data.photos.map((url, position) => ({ url, position })) },
-        sourceListingId: `manual-form-${Date.now()}`,
+        sourceListingId: `${MANUAL_FORM_ID_PREFIX}${Date.now()}`,
         externalPublishedAt: new Date()
       }
     });
@@ -170,6 +172,30 @@ export async function applyStatusAction(
     eventCreate(listing, type, actor, reason, { from: listing.status, to: update.status })
   ]);
   return { ok: true, value: { id, status: update.status } };
+}
+
+/** « Toujours disponible » : l'équipe confirme l'annonce, le compteur d'ancienneté repart de zéro. */
+export async function confirmListingAvailable(
+  id: string,
+  actor: ListingActor,
+  reason?: string | null
+): Promise<ServiceResult<{ id: string; status: string }>> {
+  const listing = await loadForAction(id);
+  if (!listing) return fail(404, "Annonce introuvable");
+  const denied = checkRight(actor, "confirmAvailable", listing);
+  if (denied) return denied;
+
+  const now = new Date();
+  const next = evaluateFreshness({ createdAt: listing.createdAt, lastVerifiedAt: now, priorityReports: false }, now);
+  await prisma.$transaction([
+    prisma.listing.update({ where: { id }, data: { lastVerifiedAt: now, ...next } }),
+    eventCreate(listing, "STATUS_CHANGED", actor, reason, {
+      confirmed: true,
+      freshnessFrom: listing.freshness,
+      freshnessTo: next.freshness
+    })
+  ]);
+  return { ok: true, value: { id, status: listing.status } };
 }
 
 /**

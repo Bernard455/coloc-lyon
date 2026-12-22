@@ -5,6 +5,7 @@ import { getCurrentActor } from "@/lib/adminAuth";
 import { buildListingEvent } from "@/lib/listingEvents";
 import { canManageListing } from "@/lib/listingPermissions";
 import { checkReportLimits, isHoneypotFilled, reportInputSchema, SAME_LISTING_WINDOW_MS } from "@/lib/listingReports";
+import { refreshListing } from "@/lib/freshnessService";
 import { clientIp, reporterFingerprint } from "@/lib/reporterFingerprint";
 
 export const dynamic = "force-dynamic";
@@ -63,5 +64,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }),
     prisma.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } })
   ]);
+  // Seuil de signalements atteint → « à vérifier ». Le signalement est déjà
+  // enregistré : un échec ici ne doit pas le faire paraître refusé.
+  try {
+    await refreshListing(listing.id, now);
+  } catch (err) {
+    console.error("[fiabilite] Réexamen après signalement impossible", err);
+  }
   return NextResponse.json({ ok: true }, { status: 201 });
 }

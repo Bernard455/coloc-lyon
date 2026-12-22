@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus, type PermissionResult } from "@/lib/listingPermissions";
 import { STATUS_ACTIONS, STATUS_ACTION_LABELS, type StatusAction } from "@/lib/listingAdmin";
+import { FRESHNESS_LABELS, type ListingFreshness } from "@/lib/listingFreshness";
 import { EVENT_TYPE_LABELS, type ListingEventType } from "@/lib/listingEvents";
 
 interface ListingEventRow {
@@ -23,6 +24,8 @@ type DetailListing = Omit<ListingFormInitial, "photos" | "source"> & {
   source: string;
   photos: { url: string }[];
   createdBy: { name: string | null; email: string } | null;
+  freshness: ListingFreshness;
+  lastVerifiedAt: string | null;
   hiddenAt: string | null;
   archivedAt: string | null;
   qualityScore: number | null;
@@ -32,7 +35,7 @@ type DetailListing = Omit<ListingFormInitial, "photos" | "source"> & {
 interface DetailResponse {
   listing: DetailListing;
   events: ListingEventRow[];
-  permissions: Record<StatusAction | "edit" | "deletePermanently", PermissionResult>;
+  permissions: Record<StatusAction | "confirmAvailable" | "edit" | "deletePermanently", PermissionResult>;
 }
 
 const ACTOR_LABELS: Record<string, string> = {
@@ -43,6 +46,11 @@ const ACTOR_LABELS: Record<string, string> = {
 };
 
 function describeMetadata(meta: Record<string, unknown>): string {
+  if (meta.confirmed === true) return "Confirmée toujours disponible";
+  if (typeof meta.freshnessFrom === "string" && typeof meta.freshnessTo === "string") {
+    const label = (s: string) => FRESHNESS_LABELS[s as ListingFreshness] ?? s;
+    return `Fiabilité : ${label(meta.freshnessFrom)} → ${label(meta.freshnessTo)}`;
+  }
   if (Array.isArray(meta.fields)) return `Champs : ${(meta.fields as string[]).join(", ")}`;
   if (typeof meta.from === "string" && typeof meta.to === "string") {
     const label = (s: string) => LISTING_STATUS_LABELS[s as ListingVisibilityStatus] ?? s;
@@ -82,7 +90,7 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
     return null;
   }
 
-  async function runAction(action: StatusAction) {
+  async function runAction(action: StatusAction | "confirmAvailable") {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -97,7 +105,7 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
       return;
     }
     setReason("");
-    setNotice(`Action effectuée : ${STATUS_ACTION_LABELS[action]}.`);
+    setNotice(action === "confirmAvailable" ? "Annonce confirmée : toujours disponible." : `Action effectuée : ${STATUS_ACTION_LABELS[action]}.`);
     load();
   }
 
@@ -149,6 +157,12 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
             {" "}· {listing._count.favorites} favori{listing._count.favorites > 1 ? "s" : ""}
             {listing.qualityScore !== null && <> · Score {listing.qualityScore}/100</>}
           </p>
+          {listing.status === "ACTIVE" && (
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Fiabilité : <span className={`badge ${listing.freshness === "OK" ? "badge-success" : "badge-warning"}`}>{FRESHNESS_LABELS[listing.freshness]}</span>{" "}
+              · {listing.lastVerifiedAt ? `Confirmée le ${new Date(listing.lastVerifiedAt).toLocaleDateString("fr-FR")}` : "Jamais confirmée"}
+            </p>
+          )}
         </div>
         <a href={`/listing/${listing.id}`} className="btn-secondary text-sm">Voir la page publique</a>
       </div>
@@ -179,6 +193,11 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
                 className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
               />
             </label>
+            {permissions.confirmAvailable.allowed && (
+              <button onClick={() => runAction("confirmAvailable")} disabled={busy} className="btn-primary w-full text-sm disabled:opacity-50">
+                ✅ Toujours disponible
+              </button>
+            )}
             {STATUS_ACTIONS.map((action) => {
               const right = permissions[action];
               return (

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/listings — tableau de bord de l'équipe : toutes les
- * annonces, quel que soit leur statut. Filtres : status, source, q (titre,
+ * annonces, quel que soit leur statut. Filtres : status, source, freshness, q (titre,
  * ville, adresse, quartier), page.
  */
 export async function GET(req: NextRequest) {
@@ -21,6 +21,8 @@ export async function GET(req: NextRequest) {
   const query = parseAdminListingQuery(req.nextUrl.searchParams, LISTING_SOURCES);
   const where: Prisma.ListingWhereInput = {
     ...(query.status ? { status: query.status } : {}),
+    // La fiabilité ne concerne que les annonces en ligne.
+    ...(query.freshness ? { freshness: query.freshness, AND: { status: "ACTIVE" } } : {}),
     ...(query.source ? { source: query.source as Prisma.ListingWhereInput["source"] } : {}),
     ...(query.q
       ? {
@@ -46,6 +48,7 @@ export async function GET(req: NextRequest) {
         title: true,
         city: true,
         status: true,
+        freshness: true,
         source: true,
         totalRent: true,
         qualityScore: true,
