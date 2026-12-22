@@ -27,6 +27,15 @@ export default async function ConfidentialitePage() {
         <li>des annonces que tu ajoutes manuellement (adresse, prix, contact du propriétaire/agence)</li>
       </ul>
 
+      <h2>Signalement d'une annonce</h2>
+      <p>
+        Tu peux signaler une annonce sans compte. Nous enregistrons le motif, ton commentaire éventuel, la date et une
+        empreinte chiffrée de ton adresse IP. L'adresse elle-même n'est pas enregistrée avec le signalement. Cette
+        empreinte sert uniquement à limiter les abus et à compter les signalements de personnes différentes, dans notre
+        intérêt légitime à protéger le site. Elle est effacée automatiquement après 30 jours environ. Le signalement est
+        conservé sans elle. Évite d'indiquer des informations personnelles dans le commentaire.
+      </p>
+
       <h2>Utilisation des données</h2>
       <p>
         Ces données servent uniquement au fonctionnement du site : afficher tes favoris, gérer tes groupes, envoyer
