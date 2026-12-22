@@ -45,12 +45,15 @@ const DEFAULT_FAQ: FaqItem[] = [
   }
 ];
 
+const LEGACY_TAGLINE = "Compare et partage les logements trouvés pour ton groupe";
+const DEFAULT_TAGLINE = "Dis-nous combien vous êtes. On compare les logements et le loyer de chacun.";
+
 const DEFAULTS: SiteContentData = {
   ownerName: "",
   ownerAddress: "",
   ownerEmail: "",
   ownerPhone: "",
-  tagline: "Compare et partage les logements trouvés pour ton groupe",
+  tagline: DEFAULT_TAGLINE,
   brandName: "Comparo",
   faqItems: DEFAULT_FAQ,
   legalUpdatedAt: ""
@@ -75,7 +78,8 @@ export async function getSiteContent(): Promise<SiteContentData> {
     ownerAddress: row.ownerAddress,
     ownerEmail: row.ownerEmail,
     ownerPhone: row.ownerPhone,
-    tagline: row.tagline,
+    // Ancienne phrase par défaut jamais personnalisée : on affiche la nouvelle.
+    tagline: row.tagline === LEGACY_TAGLINE ? DEFAULT_TAGLINE : row.tagline,
     brandName: row.brandName,
     faqItems,
     legalUpdatedAt: row.legalUpdatedAt

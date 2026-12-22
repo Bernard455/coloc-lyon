@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { parsePeople, pricePerPersonEuros } from "@/lib/groupRent";
 import type { ListingDTO } from "@/types/listing";
 
 const ROWS: { label: string; get: (l: ListingDTO) => React.ReactNode }[] = [
@@ -41,7 +42,13 @@ export default function ComparatorPage() {
     ).then((results) => {
       const found: ComparedListing[] = [];
       for (const r of results) {
-        if (r?.listing) found.push({ ...r.listing, available: r.available !== false });
+        if (!r?.listing) continue;
+        const people = parsePeople(params.get("colocs"), r.listing.numberOfRooms);
+        found.push({
+          ...r.listing,
+          pricePerPersonEuros: pricePerPersonEuros(Math.round(r.listing.totalRentEuros * 100), people),
+          available: r.available !== false
+        });
       }
       setListings(found);
       setMissingCount(ids.length - found.length);

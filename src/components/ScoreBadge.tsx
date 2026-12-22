@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { ScoreBreakdown } from "@/types/listing";
 
 function scoreColor(score: number) {
-  if (score >= 80) return "bg-emerald-500";
+  if (score >= 80) return "bg-emerald-700";
   if (score >= 60) return "bg-brand-500";
-  if (score >= 40) return "bg-amber-500";
-  return "bg-red-500";
+  if (score >= 40) return "bg-amber-700";
+  return "bg-red-700";
 }
 
 export function ScoreBadge({ score, breakdown }: { score: number; breakdown: ScoreBreakdown | null }) {
@@ -17,10 +17,11 @@ export function ScoreBadge({ score, breakdown }: { score: number; breakdown: Sco
     <div className="relative">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={`flex items-center gap-1.5 rounded-full ${scoreColor(score)} px-3 py-1 text-xs font-bold text-white shadow-sm`}
       >
-        ⭐ Score : {score}/100
+        Score {score}/100
       </button>
       {open && breakdown && (
         <div className="absolute right-0 z-20 mt-2 w-72 animate-fadeIn rounded-xl2 border border-gray-100 bg-white p-4 shadow-cardHover dark:border-gray-800 dark:bg-gray-900">

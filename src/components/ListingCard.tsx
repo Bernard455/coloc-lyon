@@ -3,86 +3,131 @@ import Link from "next/link";
 import { ScoreBadge } from "./ScoreBadge";
 import type { ListingDTO } from "@/types/listing";
 import { getPresentAmenities } from "@/lib/amenities";
+import { roomVerdict } from "@/lib/groupRent";
 
 const PROPERTY_TYPE_LABELS: Record<ListingDTO["propertyType"], string> = {
-  APARTMENT: "Appartement entier",
+  APARTMENT: "Appartement",
   HOUSE: "Maison",
   EXISTING_ROOMMATE_SHARE: "Colocation constituée",
   SINGLE_ROOM: "Chambre individuelle"
 };
 
-export function ListingCard({ listing, onToggleFavorite, isFavorite, groupSize = 4 }: { listing: ListingDTO; onToggleFavorite?: (id: string) => void; isFavorite?: boolean; groupSize?: number }) {
-  return (
-    <div className="card group overflow-hidden">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
-        {listing.mainPhotoUrl ? (
-          <Image
-            src={listing.mainPhotoUrl}
-            alt={listing.title}
-            fill
-            className="object-cover transition duration-300 group-hover:scale-105"
-            sizes="(max-width: 768px) 100vw, 33vw"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-gray-400">Pas de photo</div>
-        )}
+/**
+ * Carte d'annonce. Sans `groupSize` (favoris, groupes), le loyer affiché est
+ * celui par chambre, car la taille du groupe n'est pas connue.
+ */
+export function ListingCard({
+  listing,
+  onToggleFavorite,
+  isFavorite = false,
+  groupSize,
+  onToggleCompare,
+  isCompared = false
+}: {
+  listing: ListingDTO;
+  onToggleFavorite?: (id: string) => void;
+  isFavorite?: boolean;
+  groupSize?: number;
+  onToggleCompare?: (id: string) => void;
+  isCompared?: boolean;
+}) {
+  const href = groupSize ? `/listing/${listing.id}?colocs=${groupSize}` : `/listing/${listing.id}`;
+  const facts = [
+    PROPERTY_TYPE_LABELS[listing.propertyType],
+    listing.surfaceM2 ? `${listing.surfaceM2} m²` : null,
+    `${listing.numberOfRooms} chambre${listing.numberOfRooms > 1 ? "s" : ""}`,
+    listing.numberOfBathrooms ? `${listing.numberOfBathrooms} SdB` : null,
+    listing.dpeRating ? `DPE ${listing.dpeRating}` : null,
+    listing.distanceMetroM !== null && listing.distanceMetroM !== undefined ? `métro à ${listing.distanceMetroM} m` : null,
+    ...getPresentAmenities(listing.amenities).map((a) => a.label.toLowerCase())
+  ].filter(Boolean);
 
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          <span className="badge bg-white/90 text-gray-800 backdrop-blur">{PROPERTY_TYPE_LABELS[listing.propertyType]}</span>
+  return (
+    <article
+      className={`group relative flex animate-rise flex-col rounded-xl2 bg-white ring-1 transition duration-300 focus-within:z-10 hover:z-10 hover:shadow-search motion-safe:hover:-translate-y-1.5 dark:bg-gray-900 ${
+        isCompared ? "ring-[3px] ring-accent" : "ring-brand-200 dark:ring-gray-700"
+      }`}
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl2 bg-brand-50 dark:bg-gray-800">
+        <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0">
+          {listing.mainPhotoUrl ? (
+            <Image
+              src={listing.mainPhotoUrl}
+              alt=""
+              fill
+              className="object-cover transition duration-500 motion-safe:group-hover:scale-105"
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            />
+          ) : (
+            <span className="flex h-full items-center justify-center text-ink-muted">Pas encore de photo</span>
+          )}
+        </Link>
+
+        <div className="pointer-events-none absolute left-3 top-3 flex max-w-[70%] flex-wrap gap-1.5">
+          {listing.isSuspicious && <span className="badge badge-danger">Annonce à vérifier</span>}
           {listing.popularity && (
-            <span
-              className="badge bg-white/90 text-gray-800 backdrop-blur"
-              title={listing.popularity.label}
-            >
-              {listing.popularity.emoji} {listing.popularity.label}
-            </span>
+            <span className="badge bg-white text-ink">{listing.popularity.label}</span>
           )}
-          {listing.fourthRoomStatus === "COMPATIBLE" && <span className="badge badge-success">✅ Compatible {groupSize} colocataires</span>}
-          {listing.fourthRoomStatus === "UNKNOWN" && listing.numberOfRooms === groupSize - 1 && (
-            <span className="badge badge-warning">❓ À vérifier auprès du propriétaire</span>
-          )}
-          {listing.isSuspicious && <span className="badge badge-danger">⚠ Annonce à vérifier</span>}
         </div>
 
         {onToggleFavorite && (
           <button
             type="button"
             onClick={() => onToggleFavorite(listing.id)}
-            aria-label="Ajouter aux favoris"
-            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-lg backdrop-blur transition hover:scale-110"
+            aria-pressed={isFavorite}
+            aria-label={`${isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"} : ${listing.title}`}
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white transition motion-safe:hover:scale-110"
           >
-            {isFavorite ? "❤️" : "🤍"}
+            <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-[22px] w-[22px] stroke-ink ${isFavorite ? "fill-accent" : "fill-none"}`} strokeWidth="2" strokeLinejoin="round">
+              <path d="M12 20.5S3.5 15.4 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.1-8.5 11.2-8.5 11.2z" />
+            </svg>
           </button>
-        )}
-
-        {listing.qualityScore !== null && (
-          <div className="absolute bottom-3 right-3">
-            <ScoreBadge score={listing.qualityScore} breakdown={listing.scoreBreakdown} />
-          </div>
         )}
       </div>
 
-      <Link href={`/listing/${listing.id}`} className="block p-4">
-        <div className="mb-1 flex items-baseline justify-between gap-2">
-          <p className="text-lg font-bold">{listing.totalRentEuros.toLocaleString("fr-FR")} € /mois</p>
-          <p className="text-sm font-medium text-brand-600 dark:text-brand-400">{listing.pricePerPersonEuros} €/pers.</p>
+      <div className="flex flex-1 flex-col p-5">
+        <Link href={href} className="block rounded-lg">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-display text-[32px] font-bold leading-tight tracking-tight text-brand-500 dark:text-brand-300">
+              {listing.pricePerPersonEuros.toLocaleString("fr-FR")} €
+            </span>
+            <span className="text-ink-muted dark:text-gray-400">
+              {groupSize ? "chacun" : "par chambre"}, {listing.totalRentEuros.toLocaleString("fr-FR")} € en tout
+            </span>
+          </p>
+          <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-snug">{listing.title}</h3>
+          <p className="mt-1 text-ink-muted dark:text-gray-400">
+            {listing.neighborhood ? `${listing.neighborhood}, ` : ""}
+            {listing.city}
+          </p>
+          <p className="mt-1 text-ink-muted dark:text-gray-400">{facts.join(", ")}</p>
+        </Link>
+
+        <div className="mb-4 mt-3 flex items-center justify-between gap-3">
+          <p className="font-semibold">
+            {groupSize ? roomVerdict(listing.numberOfRooms, groupSize, listing.fourthRoomStatus) : ""}
+          </p>
+          {listing.qualityScore !== null && (
+            <div className="shrink-0">
+              <ScoreBadge score={listing.qualityScore} breakdown={listing.scoreBreakdown} />
+            </div>
+          )}
         </div>
-        <h3 className="mb-2 line-clamp-1 font-semibold text-gray-800 dark:text-gray-100">{listing.title}</h3>
-        <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-          {listing.neighborhood ? `${listing.neighborhood}, ` : ""}
-          {listing.city}
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
-          {listing.surfaceM2 && <span>📐 {listing.surfaceM2} m²</span>}
-          <span>🛏 {listing.numberOfRooms} chambres</span>
-          {listing.numberOfBathrooms && <span>🚿 {listing.numberOfBathrooms} SdB</span>}
-          {listing.dpeRating && <span>⚡ DPE {listing.dpeRating}</span>}
-          {listing.distanceMetroM !== null && listing.distanceMetroM !== undefined && <span>🚇 {listing.distanceMetroM} m</span>}
-          {getPresentAmenities(listing.amenities).map((a) => (
-            <span key={a.key}>{a.icon} {a.label}</span>
-          ))}
-        </div>
-      </Link>
-    </div>
+
+        {onToggleCompare && (
+          <button
+            type="button"
+            aria-pressed={isCompared}
+            aria-label={`Comparer : ${listing.title}`}
+            onClick={() => onToggleCompare(listing.id)}
+            className={`mt-auto min-h-[48px] rounded-2xl border-2 border-brand-500 font-bold transition ${
+              isCompared ? "bg-brand-500 text-white" : "bg-white text-brand-500 hover:bg-brand-50"
+            }`}
+          >
+            {isCompared ? "Choisi" : "Comparer"}
+          </button>
+        )}
+      </div>
+    </article>
   );
 }

@@ -1,11 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import {
-  LYON_METRO_CITIES,
-  MIN_GROUP_SIZE,
   MAX_GROUP_SIZE,
-  defaultRoomsForGroupSize,
   type PropertyType,
   type SearchFilters,
   type SortOption
@@ -29,70 +25,12 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "commute_asc", label: "Temps en transports" }
 ];
 
+/** Filtres complémentaires : groupe, villes et loyer sont dans GroupSearchBar. */
 export function Filters({ filters, onChange }: { filters: SearchFilters; onChange: (f: SearchFilters) => void }) {
-  const [newCity, setNewCity] = useState("");
   const toggleArrayValue = <T,>(arr: T[], value: T): T[] => (arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value]);
 
-  function addCity() {
-    const trimmed = newCity.trim();
-    if (trimmed && !filters.cities.includes(trimmed)) {
-      onChange({ ...filters, cities: [...filters.cities, trimmed] });
-    }
-    setNewCity("");
-  }
-
   return (
-    <div className="card space-y-6 p-5">
-      <div>
-        <p className="mb-2 text-sm font-semibold">Taille du groupe</p>
-        <div className="flex flex-wrap gap-2">
-          {Array.from({ length: MAX_GROUP_SIZE - MIN_GROUP_SIZE + 1 }, (_, i) => MIN_GROUP_SIZE + i).map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => onChange({ ...filters, groupSize: n, numberOfRooms: defaultRoomsForGroupSize(n) })}
-              className={`h-9 w-9 rounded-full text-sm font-medium transition ${
-                filters.groupSize === n
-                  ? "bg-brand-500 text-white"
-                  : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-semibold">Budget maximum</p>
-        <label className="mb-1 flex justify-between text-xs text-gray-500">
-          <span>Total / mois</span>
-          <span className="font-medium text-gray-800 dark:text-gray-200">{filters.maxTotalRentEuros} €</span>
-        </label>
-        <input
-          type="range"
-          min={500}
-          max={5000}
-          step={50}
-          value={filters.maxTotalRentEuros}
-          onChange={(e) => onChange({ ...filters, maxTotalRentEuros: Number(e.target.value) })}
-          className="w-full accent-brand-500"
-        />
-        <label className="mb-1 mt-3 flex justify-between text-xs text-gray-500">
-          <span>Par personne</span>
-          <span className="font-medium text-gray-800 dark:text-gray-200">{filters.maxPricePerPersonEuros} €</span>
-        </label>
-        <input
-          type="range"
-          min={150}
-          max={1500}
-          step={10}
-          value={filters.maxPricePerPersonEuros}
-          onChange={(e) => onChange({ ...filters, maxPricePerPersonEuros: Number(e.target.value) })}
-          className="w-full accent-brand-500"
-        />
-      </div>
-
+    <div className="card grid gap-6 p-6 md:grid-cols-2">
       <div>
         <p className="mb-2 text-sm font-semibold">Nombre de chambres</p>
         <div className="flex flex-wrap gap-2">
@@ -133,48 +71,6 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
         </div>
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-semibold">Villes</p>
-        <div className="mb-2 flex flex-wrap gap-2">
-          {filters.cities.map((city) => (
-            <button
-              key={city}
-              type="button"
-              onClick={() => onChange({ ...filters, cities: filters.cities.filter((c) => c !== city) })}
-              className="rounded-full bg-brand-500 px-3 py-1.5 text-xs font-medium text-white"
-              title="Cliquer pour retirer"
-            >
-              {city} ✕
-            </button>
-          ))}
-        </div>
-        <div className="mb-2 flex flex-wrap gap-2">
-          {LYON_METRO_CITIES.filter((c) => !filters.cities.includes(c)).map((city) => (
-            <button
-              key={city}
-              type="button"
-              onClick={() => onChange({ ...filters, cities: [...filters.cities, city] })}
-              className="rounded-full border border-gray-200 px-3 py-1.5 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300"
-            >
-              + {city}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={newCity}
-            onChange={(e) => setNewCity(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCity())}
-            placeholder="Ajouter une autre ville (Paris, Marseille...)"
-            className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
-          />
-          <button type="button" onClick={addCity} className="btn-secondary px-3 py-1.5 text-xs">
-            Ajouter
-          </button>
-        </div>
-      </div>
-
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -201,7 +97,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
                     : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
                 }`}
               >
-                {a.icon} {a.label}
+                {a.label}
               </button>
             );
           })}

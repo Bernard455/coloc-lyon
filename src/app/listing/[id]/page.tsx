@@ -6,6 +6,7 @@ import { ScoreBadge } from "@/components/ScoreBadge";
 import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
+import { parsePeople, pricePerPersonEuros } from "@/lib/groupRent";
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { freshnessNotice } from "@/lib/listingFreshness";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
@@ -43,13 +44,22 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function ListingDetailPage({ params }: { params: { id: string } }) {
+export default async function ListingDetailPage({
+  params,
+  searchParams
+}: {
+  params: { id: string };
+  searchParams: { colocs?: string | string[] };
+}) {
   const listing = await getListing(params.id);
   if (!listing) notFound();
   const statusNotice = listingStatusNotice(listing.status) ?? freshnessNotice(listing.freshness);
   const isStaff = await isCurrentUserStaff();
 
-  const pricePerPerson = Math.round(listing.totalRent / 100 / Math.max(listing.numberOfRooms, 4));
+  // Taille du groupe transmise par la recherche ; sinon une personne par chambre.
+  const colocs = typeof searchParams.colocs === "string" ? searchParams.colocs : null;
+  const people = parsePeople(colocs, listing.numberOfRooms);
+  const pricePerPerson = pricePerPersonEuros(listing.totalRent, people);
   const popularity = getPopularityInfo(listing._count?.favorites ?? 0);
   const amenityFlags = amenityFlagsFromListing(listing);
 
@@ -172,7 +182,7 @@ export default async function ListingDetailPage({ params }: { params: { id: stri
         <aside className="h-fit space-y-4 rounded-xl2 border border-gray-100 p-5 dark:border-gray-800">
           <div>
             <p className="text-2xl font-bold">{(listing.totalRent / 100).toLocaleString("fr-FR")} € /mois</p>
-            <p className="text-sm text-gray-500">{pricePerPerson} € par personne · {listing.chargesIncluded ? "charges comprises" : "charges non comprises"}</p>
+            <p className="text-sm text-gray-500">{pricePerPerson} € par personne à {people} · {listing.chargesIncluded ? "charges comprises" : "charges non comprises"}</p>
           </div>
 
           <div className="space-y-2 text-sm">

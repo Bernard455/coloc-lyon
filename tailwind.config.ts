@@ -9,17 +9,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Teal, couleur principale. Le 500 porte du texte blanc (contraste 5,5:1).
         brand: {
-          50: "#f2f7ff",
-          100: "#e3edff",
-          200: "#c3d9ff",
-          300: "#94baff",
-          400: "#5c92ff",
-          500: "#3266ff",
-          600: "#1f45f5",
-          700: "#1a35d1",
-          800: "#1c2fa8",
-          900: "#1c2c84"
+          50: "#eaf5f3",
+          100: "#d5eae6",
+          200: "#c9deda",
+          300: "#a9cbc6",
+          400: "#1a8d83",
+          500: "#0f766e",
+          600: "#0b5f58",
+          700: "#094d48",
+          800: "#0c3e3a",
+          900: "#12312e"
+        },
+        // Orange d'accent : toujours avec du texte "ink", jamais blanc (2,8:1).
+        accent: {
+          DEFAULT: "#f97316",
+          hover: "#fb8a3c"
+        },
+        ink: {
+          DEFAULT: "#12312e",
+          muted: "#4b6562"
         },
         surface: {
           light: "#ffffff",
@@ -27,17 +37,24 @@ const config: Config = {
         }
       },
       borderRadius: {
-        xl2: "1.25rem"
+        xl2: "1.5rem"
+      },
+      fontFamily: {
+        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "system-ui", "sans-serif"]
       },
       boxShadow: {
         card: "0 1px 2px rgba(16,24,40,0.06), 0 1px 3px rgba(16,24,40,0.10)",
-        cardHover: "0 4px 12px rgba(16,24,40,0.12), 0 2px 4px rgba(16,24,40,0.08)"
+        cardHover: "0 4px 12px rgba(16,24,40,0.12), 0 2px 4px rgba(16,24,40,0.08)",
+        search: "0 16px 40px -16px rgba(18,49,46,0.4)"
       },
       keyframes: {
+        rise: { from: { opacity: "0", transform: "translateY(16px)" } },
         fadeIn: { from: { opacity: "0", transform: "translateY(4px)" }, to: { opacity: "1", transform: "translateY(0)" } }
       },
       animation: {
-        fadeIn: "fadeIn 0.25s ease-out"
+        fadeIn: "fadeIn 0.25s ease-out",
+        rise: "rise 0.45s ease-out both"
       }
     }
   },

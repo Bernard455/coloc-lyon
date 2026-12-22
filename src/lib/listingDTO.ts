@@ -1,6 +1,7 @@
 import { getPopularityInfo } from "@/lib/popularity";
 import type { ListingDTO } from "@/types/listing";
 import { amenityFlagsFromListing } from "@/lib/amenities";
+import { pricePerPersonEuros } from "@/lib/groupRent";
 
 /**
  * Convertit un enregistrement Listing brut (tel que renvoyé par Prisma via
@@ -17,7 +18,7 @@ export function listingToDTO(l: any): ListingDTO {
     description: l.description,
     propertyType: l.propertyType,
     totalRentEuros: l.totalRent / 100,
-    pricePerPersonEuros: Math.round(l.totalRent / 100 / Math.max(numberOfRooms, 1)),
+    pricePerPersonEuros: pricePerPersonEuros(l.totalRent, numberOfRooms),
     chargesIncluded: l.chargesIncluded,
     surfaceM2: l.surfaceM2,
     numberOfRooms,

@@ -14,7 +14,7 @@ describe("parseSearchQuery", () => {
     const intent = parseSearchQuery("Colocation pour 6 personnes à Marseille");
     expect(intent.groupSizeHint).toBe(6);
     expect(intent.numberOfRoomsHint).toEqual([6, 5]);
-    expect(intent.cityHint).toBeUndefined(); // Marseille n'est pas dans la liste suggérée Lyon, c'est attendu
+    expect(intent.cityHint).toEqual({ city: "Marseille", parent: null });
   });
 
   it("détecte une recherche de maison proche du métro", () => {

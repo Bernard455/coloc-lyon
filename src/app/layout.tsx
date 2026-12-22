@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Footer } from "@/components/Footer";
+
+// Polices copiées sur notre serveur à la construction du site : les visiteurs
+// n'envoient aucune requête à Google.
+const displayFont = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const bodyFont = Figtree({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -22,8 +28,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
-      <body className="min-h-screen bg-gray-50 text-gray-900 antialiased dark:bg-surface-dark dark:text-gray-100">
+    <html lang="fr" className={`${displayFont.variable} ${bodyFont.variable}`}>
+      <body className="min-h-screen bg-white font-sans text-ink antialiased dark:bg-surface-dark dark:text-gray-100">
         <Providers>
           {children}
           <Footer />

@@ -14,7 +14,8 @@
  *  - "appartement entier près de Bellecour"
  */
 
-import { LYON_METRO_CITIES, MIN_GROUP_SIZE, MAX_GROUP_SIZE, defaultRoomsForGroupSize, type PropertyType, type SearchFilters } from "@/types/listing";
+import { findCityInText, type CityOption } from "@/lib/citySearch";
+import { MIN_GROUP_SIZE, MAX_GROUP_SIZE, defaultRoomsForGroupSize, type PropertyType, type SearchFilters } from "@/types/listing";
 
 export interface ParsedIntent {
   propertyTypes?: PropertyType[];
@@ -23,7 +24,7 @@ export interface ParsedIntent {
   nearMetro?: boolean;
   nearTram?: boolean;
   neighborhoodHint?: string;
-  cityHint?: string;
+  cityHint?: CityOption;
   groupSizeHint?: number;
   numberOfRoomsHint?: number[];
 }
@@ -76,7 +77,7 @@ export function parseSearchQuery(query: string): ParsedIntent {
   if (neighborhood) intent.neighborhoodHint = neighborhood;
 
   // Ville
-  const city = LYON_METRO_CITIES.find((c) => q.toLowerCase().includes(c.toLowerCase()));
+  const city = findCityInText(q);
   if (city) intent.cityHint = city;
 
   // Taille de groupe explicite : "pour 5 étudiants", "6 chambres", "colocation à 3"
@@ -92,7 +93,7 @@ export function parseSearchQuery(query: string): ParsedIntent {
   return intent;
 }
 
-/** Fusionne l'intention extraite du texte libre avec les filtres structurés déjà actifs (les filtres explicites priment). */
+/** Fusionne l'intention extraite du texte libre avec les filtres structurés déjà actifs (la ville est gérée à part, voir citySearch.ts). */
 export function mergeIntentIntoFilters(base: SearchFilters, intent: ParsedIntent): SearchFilters {
   return {
     ...base,
@@ -100,7 +101,6 @@ export function mergeIntentIntoFilters(base: SearchFilters, intent: ParsedIntent
     maxPricePerPersonEuros: intent.maxPricePerPersonEuros ?? base.maxPricePerPersonEuros,
     maxTotalRentEuros: intent.maxTotalRentEuros ?? base.maxTotalRentEuros,
     groupSize: intent.groupSizeHint ?? base.groupSize,
-    numberOfRooms: intent.numberOfRoomsHint ?? base.numberOfRooms,
-    cities: intent.cityHint ? [intent.cityHint] : base.cities
+    numberOfRooms: intent.numberOfRoomsHint ?? base.numberOfRooms
   };
 }

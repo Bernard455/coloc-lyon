@@ -120,10 +120,10 @@ function defaultRoomsForGroupSize(groupSize: number): number[] {
 }
 
 export const DEFAULT_FILTERS: SearchFilters = {
-  cities: [...LYON_METRO_CITIES],
+  cities: [], // toute la France
   groupSize: 4,
-  maxTotalRentEuros: 1600,
-  maxPricePerPersonEuros: 400,
+  maxTotalRentEuros: 1800, // 450 € x 4
+  maxPricePerPersonEuros: 450,
   numberOfRooms: defaultRoomsForGroupSize(4),
     propertyTypes: ["APARTMENT", "HOUSE", "EXISTING_ROOMMATE_SHARE"],
   amenities: [],
