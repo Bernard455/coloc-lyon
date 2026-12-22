@@ -18,6 +18,7 @@ import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/l
 import { isLikelyDuplicate } from "@/lib/dedupe";
 import { evaluateFreshness } from "@/lib/listingFreshness";
 import { MANUAL_FORM_ID_PREFIX } from "@/lib/ingestionRules";
+import { REMOVAL_REPORTS, type RemovalRequest } from "@/lib/memberListings";
 import { listingColumnsFromInput, photosChanged, type ListingInput } from "@/lib/listingInput";
 
 export type ServiceResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
@@ -127,6 +128,28 @@ export async function findExistingListing(data: ListingInput): Promise<{ id: str
 /** Annonces ajoutées par cette personne depuis 24 heures. */
 export async function countRecentListings(userId: string, now = new Date()): Promise<number> {
   return prisma.listing.count({ where: { createdById: userId, createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } } });
+}
+
+/** Demande de l'auteur (« plus disponible » ou retrait) : signalement pour l'équipe, statut inchangé. */
+export async function requestRemoval(
+  listing: { id: string; title: string; status: string },
+  request: RemovalRequest,
+  actor: ListingActor
+): Promise<ServiceResult<{ requested: true }>> {
+  if (listing.status !== "ACTIVE") return fail(409, "Cette annonce n'est plus en ligne");
+  const comments = Object.values(REMOVAL_REPORTS).map((r) => r.comment);
+  const pending = await prisma.listingReport.findFirst({
+    where: { listingId: listing.id, status: "PENDING", comment: { in: comments } },
+    select: { id: true }
+  });
+  if (pending) return fail(409, "Ta demande est déjà envoyée, l'équipe va vérifier");
+
+  const { reason, comment } = REMOVAL_REPORTS[request];
+  await prisma.$transaction([
+    prisma.listingReport.create({ data: { listingId: listing.id, reason, comment, reporterHash: null } }),
+    eventCreate(listing, "REPORTED", actor, null, { reportReason: reason, byAuthor: true })
+  ]);
+  return { ok: true, value: { requested: true } };
 }
 
 async function loadForAction(id: string) {

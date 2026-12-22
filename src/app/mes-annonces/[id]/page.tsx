@@ -43,7 +43,7 @@ export default function EditMyListingPage({ params }: { params: { id: string } }
         {error && <p role="alert" className="text-red-600">{error}</p>}
         {!error && !listing && <p className="text-ink-muted">Chargement…</p>}
         {listing && (
-          <ListingForm initial={{ ...listing, photos: listing.photos.map((p) => p.url) }} submitLabel="Enregistrer les modifications" onSubmit={save} />
+          <ListingForm initial={{ ...listing, photos: listing.photos.map((p) => p.url) }} lockSourceUrl submitLabel="Enregistrer les modifications" onSubmit={save} />
         )}
       </main>
     </>

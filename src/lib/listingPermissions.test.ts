@@ -74,8 +74,8 @@ describe("matrice des droits sur une annonce ACTIVE", () => {
     ["view", true, true, true, true, true],
     ["report", true, true, true, true, true],
     ["edit", false, true, false, true, true],
-    ["markUnavailable", false, true, false, true, true],
-    ["archive", false, true, false, true, true],
+    ["markUnavailable", false, false, false, true, true],
+    ["archive", false, false, false, true, true],
     ["hide", false, false, false, true, true],
     ["restore", false, false, false, false, false], // déjà en ligne
     ["handleReports", false, false, false, true, true],

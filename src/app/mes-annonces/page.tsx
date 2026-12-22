@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
-import type { OwnerAction } from "@/lib/memberListings";
+import type { RemovalRequest } from "@/lib/memberListings";
 
 interface MyListing {
   id: string;
@@ -16,11 +16,12 @@ interface MyListing {
   numberOfRooms: number;
   createdAt: string;
   favorites: number;
+  removalRequested: boolean;
 }
 
-const CONFIRM: Record<OwnerAction, string> = {
-  markUnavailable: "Indiquer que ce logement n'est plus disponible ? Seule l'équipe pourra le remettre en ligne.",
-  archive: "Retirer cette annonce du site ? Seule l'équipe pourra la remettre en ligne."
+const CONFIRM: Record<RemovalRequest, string> = {
+  ALREADY_RENTED: "Prévenir l'équipe que ce logement n'est plus disponible ? L'annonce reste en ligne le temps de la vérification.",
+  REMOVE: "Demander à l'équipe de retirer cette annonce ? Elle reste en ligne le temps de la vérification."
 };
 
 /** Annonces ajoutées par la personne connectée. */
@@ -41,12 +42,12 @@ export default function MyListingsPage() {
     if (status === "authenticated") load();
   }, [status, load]);
 
-  async function run(id: string, action: OwnerAction) {
-    if (!window.confirm(CONFIRM[action])) return;
+  async function run(id: string, request: RemovalRequest) {
+    if (!window.confirm(CONFIRM[request])) return;
     setBusyId(id);
     setError(null);
-    const res = await fetch(`/api/my-listings/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ action }) }).catch(() => null);
-    if (!res?.ok) setError((await res?.json().catch(() => null))?.error ?? "L'action n'a pas fonctionné, réessaie.");
+    const res = await fetch(`/api/my-listings/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ request }) }).catch(() => null);
+    if (!res?.ok) setError((await res?.json().catch(() => null))?.error ?? "La demande n'est pas partie, réessaie.");
     setBusyId(null);
     load();
   }
@@ -96,10 +97,13 @@ export default function MyListingsPage() {
                   {!locked && (
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link href={`/mes-annonces/${l.id}`} className="chip">Modifier</Link>
-                      {l.status !== "RENTED" && (
-                        <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "markUnavailable")} className="chip disabled:opacity-50">Plus disponible</button>
+                      {online && !l.removalRequested && (
+                        <>
+                          <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "ALREADY_RENTED")} className="chip disabled:opacity-50">Signaler plus disponible</button>
+                          <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "REMOVE")} className="chip disabled:opacity-50">Demander le retrait</button>
+                        </>
                       )}
-                      <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "archive")} className="chip disabled:opacity-50">Retirer du site</button>
+                      {online && l.removalRequested && <p className="self-center font-semibold text-ink-muted dark:text-gray-400">Demande envoyée, l'équipe vérifie</p>}
                     </div>
                   )}
                 </li>

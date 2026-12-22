@@ -65,6 +65,8 @@ interface Props {
   /** Valeurs proposées à la création, toutes modifiables (texte d'annonce collé). */
   suggested?: Partial<ListingFormInitial>;
   submitLabel: string;
+  /** Le lien d'origine n'est plus modifiable (annonce déjà publiée par un membre). */
+  lockSourceUrl?: boolean;
   /** Envoie la saisie ; renvoie un message d'erreur à afficher, ou null si tout s'est bien passé. */
   onSubmit: (payload: Record<string, unknown>) => Promise<string | null>;
 }
@@ -75,7 +77,7 @@ interface Props {
  * localisée automatiquement à l'enregistrement si elle ne l'est pas encore ;
  * en modification, la position actuelle est gardée tant que l'adresse ne change pas.
  */
-export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props) {
+export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = false, onSubmit }: Props) {
   const values: Partial<ListingFormInitial> = initial ?? suggested ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,11 +144,11 @@ export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props
       description: String(form.get("description")),
       propertyType: String(form.get("propertyType")),
       totalRentEuros: Number(form.get("totalRentEuros")),
-      chargesIncluded: form.get("chargesIncluded") === "on",
+      chargesIncluded: form.get("chargesIncluded") === "yes",
       surfaceM2: form.get("surfaceM2") ? Number(form.get("surfaceM2")) : undefined,
       numberOfRooms: Number(form.get("numberOfRooms")),
       numberOfBathrooms: form.get("numberOfBathrooms") ? Number(form.get("numberOfBathrooms")) : undefined,
-      furnished: form.get("furnished") === "on",
+      furnished: triState(form.get("furnished")),
       dpeRating: String(form.get("dpeRating") || "") || undefined,
       hasBalcony: triState(form.get("hasBalcony")),
       hasParking: triState(form.get("hasParking")),
@@ -200,7 +202,8 @@ export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props
 
         <label className="text-sm font-medium">
           Type de logement *
-          <select name="propertyType" required defaultValue={values.propertyType} className={INPUT}>
+          <select name="propertyType" required defaultValue={values.propertyType ?? ""} className={INPUT}>
+            <option value="" disabled>Choisir</option>
             {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
@@ -217,8 +220,13 @@ export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props
           <input name="totalRentEuros" type="number" required min={1} step="0.01" defaultValue={values.totalRent !== undefined ? values.totalRent / 100 : undefined} className={INPUT} />
         </label>
 
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input name="chargesIncluded" type="checkbox" defaultChecked={values.chargesIncluded} className="h-4 w-4 accent-brand-500" /> Charges comprises
+        <label className="text-sm font-medium">
+          Charges comprises *
+          <select name="chargesIncluded" required defaultValue={triStateDefault(values.chargesIncluded)} className={INPUT}>
+            <option value="" disabled>Choisir</option>
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </select>
         </label>
 
         <label className="text-sm font-medium">
@@ -292,7 +300,7 @@ export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props
 
         <label className="text-sm font-medium sm:col-span-2">
           Lien vers l'annonce originale *
-          <input name="sourceUrl" type="url" required defaultValue={values.sourceUrl} placeholder="https://..." className={INPUT} />
+          <input name="sourceUrl" type="url" required readOnly={lockSourceUrl} defaultValue={values.sourceUrl} placeholder="https://..." className={INPUT} />
         </label>
       </div>
 
@@ -307,8 +315,13 @@ export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props
           <input name="numberOfBathrooms" type="number" min={0} defaultValue={values.numberOfBathrooms ?? undefined} className={INPUT} />
         </label>
 
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input name="furnished" type="checkbox" defaultChecked={values.furnished ?? false} className="h-4 w-4 accent-brand-500" /> Meublé
+        <label className="text-sm font-medium">
+          Meublé
+          <select name="furnished" defaultValue={triStateDefault(values.furnished)} className={INPUT}>
+            <option value="">Inconnu</option>
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </select>
         </label>
 
         <label className="text-sm font-medium">

@@ -19,17 +19,20 @@ function toSuggested({ totalRentEuros, ...parsed }: ParsedListing): Partial<List
   return { ...parsed, totalRent: totalRentEuros !== undefined ? Math.round(totalRentEuros * 100) : undefined };
 }
 
-/** Résumé de ce qui a été compris, pour que la personne sache quoi vérifier. */
-function foundLabel(p: ParsedListing): string {
-  const found = [
-    p.totalRentEuros !== undefined && "loyer",
-    p.surfaceM2 !== undefined && "surface",
-    p.numberOfRooms !== undefined && "chambres",
-    p.city !== undefined && "ville",
-    p.address !== undefined && "adresse",
-    p.dpeRating !== undefined && "DPE"
-  ].filter(Boolean);
-  return found.length > 0 ? `Trouvé : ${found.join(", ")}. Vérifie et complète le reste.` : "Complète les informations ci-dessous.";
+/** Ce qui a été lu avec certitude, et ce que la personne doit remplir elle-même. */
+function readSummary(p: ParsedListing): { found: string[]; missing: string[] } {
+  const rows: [string, string | undefined][] = [
+    ["loyer", p.totalRentEuros !== undefined ? `${p.totalRentEuros.toLocaleString("fr-FR")} €` : undefined],
+    ["surface", p.surfaceM2 !== undefined ? `${p.surfaceM2.toLocaleString("fr-FR")} m²` : undefined],
+    ["chambres", p.numberOfRooms?.toString()],
+    ["ville", p.city],
+    ["code postal", p.postalCode],
+    ["adresse", p.address]
+  ];
+  return {
+    found: rows.filter(([, v]) => v !== undefined).map(([k, v]) => `${k} : ${v}`),
+    missing: rows.filter(([, v]) => v === undefined).map(([k]) => k)
+  };
 }
 
 /** Ajout par un membre d'un logement repéré sur un autre site. */
@@ -80,6 +83,8 @@ export default function AddListingPage() {
     window.scrollTo({ top: 0 });
     return null;
   }
+
+  const summary = readSummary(parsed ?? {});
 
   function restart() {
     setLink("");
@@ -136,7 +141,7 @@ export default function AddListingPage() {
               <label className="block font-bold">
                 2. Colle le texte de l'annonce
                 <span className="block font-normal text-ink-muted">
-                  Sur la page de l'annonce, sélectionne tout, copie, puis colle ici. Le formulaire se remplit tout seul.
+                  Sur la page de l'annonce, sélectionne tout, copie, puis colle ici. Seules les informations sûres sont remplies, tu complètes le reste.
                 </span>
                 <textarea
                   value={text}
@@ -153,10 +158,11 @@ export default function AddListingPage() {
             {parsed && (
               <section ref={formRef} className="mt-10 scroll-mt-24 animate-rise">
                 <h2 className="title-display text-2xl">3. Vérifie et publie</h2>
-                <p role="status" className="mb-6 mt-1 text-ink-muted dark:text-gray-400">
-                  {parsed.source && parsed.source !== "OTHER" ? `Annonce ${SOURCE_LABELS[parsed.source]}. ` : ""}
-                  {foundLabel(parsed)}
-                </p>
+                <div role="status" className="mb-6 mt-3 rounded-2xl border-2 border-brand-200 p-4 dark:border-gray-700">
+                  {parsed.source && parsed.source !== "OTHER" && <p>Annonce {SOURCE_LABELS[parsed.source]}</p>}
+                  {summary.found.length > 0 && <p><strong>Lu dans l'annonce, à vérifier.</strong> {summary.found.join(", ")}</p>}
+                  {summary.missing.length > 0 && <p><strong>À remplir toi-même.</strong> {summary.missing.join(", ")}</p>}
+                </div>
                 <ListingForm key={version} suggested={toSuggested(parsed)} submitLabel="Publier le logement" onSubmit={(p) => create(p)} />
 
                 {publishError && <p role="alert" className="mt-4 text-red-600">{publishError}</p>}

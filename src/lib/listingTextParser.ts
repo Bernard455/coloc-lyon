@@ -7,8 +7,7 @@
  * La description proposée est un résumé des faits, pas une copie du texte
  * d'origine ; les coordonnées trouvées dans le texte ne sont pas reprises.
  */
-import { BIG_CITIES, findCityInText, normalizeCityName } from "@/lib/citySearch";
-import { parseSearchQuery } from "@/lib/nlpSearch";
+import { findCityInText } from "@/lib/citySearch";
 import type { LISTING_SOURCES } from "@/lib/listingInput";
 import type { PropertyType } from "@/types/listing";
 
@@ -34,7 +33,6 @@ export interface ParsedListing {
   address?: string;
   postalCode?: string;
   city?: string;
-  neighborhood?: string;
 }
 
 const SOURCE_DOMAINS: { domain: string; source: ListingSource }[] = [
@@ -79,61 +77,142 @@ function toNumber(text: string): number {
   return Number(text.replace(/[\s\u00a0\u202f]/g, "").replace(",", "."));
 }
 
-const PRICE = /(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d{3,5})(?:,\d{1,2})?[ \u00a0\u202f]?(?:€|euros?\b)/gi;
-const NOT_RENT = /(d[ée]p[ôo]t|garantie|caution|honoraires|frais|charges\s*:?|provisions?|\/\s*m²)[^\n€]{0,25}$/i;
-
-function findRent(text: string): number | undefined {
-  let best: { value: number; score: number } | undefined;
-  for (const m of Array.from(text.matchAll(PRICE))) {
-    const value = toNumber(m[1].replace(/\./g, ""));
-    if (value < 150 || value > 20_000) continue;
-    const before = text.slice(Math.max(0, m.index! - 40), m.index!);
-    const after = text.slice(m.index! + m[0].length, m.index! + m[0].length + 25);
-    if (NOT_RENT.test(before)) continue;
-    let score = 0;
-    if (/loyer|prix/i.test(before)) score += 2;
-    if (/^\s*(cc\b|hc\b|charges comprises|\/\s*mois|par mois|mensuel)/i.test(after)) score += 2;
-    if (/par personne|\/\s*pers|chacun|par chambre/i.test(after)) score -= 3;
-    if (!best || score > best.score) best = { value, score };
-  }
-  return best?.value;
+/**
+ * Règle générale : une case n'est remplie que si le texte ne laisse aucun
+ * doute. Une page copiée en entier contient souvent d'autres annonces ou la
+ * surface d'une seule pièce : dès que deux valeurs différentes sont
+ * possibles, la case reste vide et la personne la remplit.
+ */
+function onlyValue<T>(values: T[]): T | undefined {
+  const distinct = Array.from(new Set(values));
+  return distinct.length === 1 ? distinct[0] : undefined;
 }
 
-/** true / false selon la mention, undefined si le texte n'en parle pas. */
+function around(text: string, m: RegExpMatchArray, before: number, after: number) {
+  const end = m.index! + m[0].length;
+  return { before: text.slice(Math.max(0, m.index! - before), m.index!), after: text.slice(end, end + after) };
+}
+
+const PRICE = /(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d{3,5})(?:,\d{1,2})?[ \u00a0\u202f]?(?:€|euros?(?![a-z]))/gi;
+const NOT_RENT = /(d[ée]p[ôo]t|garantie|caution|honoraires|frais|provisions?|r[ée]gularisation|garage|parking|(?<!hors )charges(?!\s*(?:comprises|incluses)))[^€\d]{0,35}$/i;
+const NOT_RENT_AFTER = /^\s*(?:\/\s*mois\s*|par mois\s*)?(?:de\s+|d['’]|pour\s+(?:les?\s+)?)?(?:provisions?|charges(?!\s*(?:comprises|incluses))|honoraires|frais|d[ée]p[ôo]t|caution|garantie|parking|garage)/i;
+const PER_PERSON = /^[^\n€\d]{0,20}(?:par personne|\/\s*pers|chacun|par chambre|\/\s*chambre|par coloc)/i;
+const CC = /charges\s+(?:comprises|incluses)|^\s*cc(?![a-z])/i;
+const HC = /hors\s+charges|^\s*hc(?![a-z])/i;
+
+function findRent(text: string): { value?: number; chargesIncluded?: boolean } {
+  const found: { value: number; labelled: boolean; charges?: boolean }[] = [];
+  for (const m of Array.from(text.matchAll(PRICE))) {
+    const value = toNumber(m[1].replace(/\./g, ""));
+    const { before, after } = around(text, m, 50, 35);
+    if (value < 150 || value > 20_000) continue;
+    if (NOT_RENT.test(before) || NOT_RENT_AFTER.test(after) || PER_PERSON.test(after)) continue;
+    const next = after.split(/[€\d]/)[0];
+    const label = before.match(/(?:loyer|prix)[^€\d]{0,35}$/i)?.[0] ?? "";
+    found.push({
+      value,
+      labelled: Boolean(label) || /^\s*(?:\/\s*mois|par mois|mensuel)/i.test(after) || CC.test(next) || HC.test(next),
+      charges: CC.test(next) || CC.test(label) ? true : HC.test(next) || HC.test(label) ? false : undefined
+    });
+  }
+  // « 1 400 € HC, 1 550 € CC » : on garde le montant charges comprises.
+  const withCharges = onlyValue(found.filter((p) => p.charges === true).map((p) => p.value));
+  if (withCharges !== undefined) return { value: withCharges, chargesIncluded: true };
+  if (found.some((p) => p.charges === true)) return {};
+  const labelled = found.filter((p) => p.labelled);
+  const candidates = labelled.length > 0 ? labelled : found;
+  const value = onlyValue(candidates.map((p) => p.value));
+  if (value === undefined) return {};
+  return { value, chargesIncluded: candidates.some((p) => p.charges === false) ? false : undefined };
+}
+
+const SURFACE_NUMBER = String.raw`(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:m²|m2(?![a-z0-9])|m[èe]tres?\s+carr[ée]s?)`;
+const ROOM_NAME = "chambres?|s[ée]jour|salon|cuisine|pi[èe]ces?|bureau|cave|cellier|buanderie|garage|parking|box|jardin|terrain|parcelle|terrasse|balcon|loggia|cour|combles?|mezzanine|dressing|entr[ée]e|couloir|salles?(?:\\s+(?:de\\s+bains?|d['’]eau|[àa]\\s+manger))?";
+// « chambre de 12 m² », « terrasse : 15 m² », « séjour 30 m² »
+const ROOM_BEFORE = new RegExp(`(?:${ROOM_NAME})\\s*(?:\\d\\s*)?(?:de|d['’]environ|d['’]une surface de|fait|font|avec|[:(\\-–])\\s*(?:environ\\s+)?$|(?:s[ée]jour|salon|cuisine|chambre|bureau|cave|garage|jardin|terrain|terrasse|balcon|loggia|cour|cellier)\\s+(?:\\d\\s+)?$`, "i");
+// « 12 m² de terrasse », « 300 m² de terrain »
+const ROOM_AFTER = new RegExp(`^\\s*(?:de|d['’]|pour)\\s*(?:la\\s+|le\\s+)?(?:${ROOM_NAME})(?![a-zà-ÿ])|^\\s*(?:chacune?|au sol)|^\\s*\\)?\\s*(?:de\\s+)?(?:s[ée]jour|terrasse|jardin|terrain|cave)`, "i");
+
+function findSurface(text: string): number | undefined {
+  const labelled = [
+    ...Array.from(text.matchAll(new RegExp(String.raw`surface(?:\s+(?:habitable|loi\s+carrez|carrez))?\s*:?\s*(?:de\s+)?(?:environ\s+)?${SURFACE_NUMBER}`, "gi"))),
+    ...Array.from(text.matchAll(new RegExp(String.raw`${SURFACE_NUMBER}\s*(?:habitables?|carrez|loi\s+carrez)`, "gi")))
+  ].map((m) => toNumber(m[1]));
+  const values = labelled.length > 0
+    ? labelled
+    : Array.from(text.matchAll(new RegExp(SURFACE_NUMBER, "gi")))
+        .filter((m) => {
+          const { before, after } = around(text, m, 45, 30);
+          return !ROOM_BEFORE.test(before) && !ROOM_AFTER.test(after);
+        })
+        .map((m) => toNumber(m[1]));
+  const value = onlyValue(values);
+  return value !== undefined && value >= 9 && value <= 1000 ? value : undefined;
+}
+
+/** true / false selon la mention ; undefined si le texte n'en parle pas ou n'est pas clair. */
 function findFeature(text: string, word: string): boolean | undefined {
-  if (new RegExp(`(?:sans|pas d[e']|pas d’|aucune?)\\s*(?:${word})|(?:${word})\\s*:?\\s*non\\b`, "i").test(text)) return false;
-  return new RegExp(`(?:^|[^a-zà-ÿ])(?:${word})`, "i").test(text) ? true : undefined;
+  const denied = new RegExp(`(?:sans|pas d[e'’]|aucune?|ni)\\s*(?:${word})|(?:${word})\\s*:?\\s*non(?![a-z])`, "gi");
+  const unsure = new RegExp(`(?:possibilit[ée]|option|suppl[ée]ment|proche|proximit[ée]|près|face)[^.\\n]{0,30}(?:${word})|(?:${word})s?\\s*(?:publics?|gratuits?|payants?|[àa] proximit[ée]|dans la rue|[àa] v[ée]los?|en option|en suppl[ée]ment|possible)`, "gi");
+  const no = denied.test(text);
+  const rest = text.replace(denied, " ").replace(unsure, " ");
+  const yes = new RegExp(`(?:^|[^a-zà-ÿ])(?:${word})`, "i").test(rest);
+  if (yes === no) return undefined;
+  return yes;
 }
 
 function findPropertyType(text: string): PropertyType | undefined {
   if (/chambre\s+(?:meubl[ée]e\s+)?(?:à louer|en colocation|dans|chez|individuelle)/i.test(text)) return "SINGLE_ROOM";
-  if (/\b(maison|villa|pavillon)\b/i.test(text)) return "HOUSE";
-  if (/\b(appartement|appart|studio|duplex|loft|[TF]\d)\b/i.test(text)) return "APARTMENT";
-  return undefined;
+  const house = /\b(?:maison|villa|pavillon)\b(?!\s+(?:de\s+(?:retraite|sant[ée]|quartier)|m[ée]dicale))/i.test(text);
+  const flat = /\b(?:appartement|appart|studio|duplex|loft|[TF]\d)\b/i.test(text);
+  if (house === flat) return undefined;
+  return house ? "HOUSE" : "APARTMENT";
 }
 
+/** Chambres écrites en toutes lettres seulement : « T4 » ne dit pas combien de chambres il y a. */
 function findRooms(text: string): number | undefined {
-  const rooms = text.match(/(\d{1,2})\s*(?:grandes?\s+|belles?\s+|vraies?\s+)?chambres?\b/i) ?? text.match(/chambres?\s*:?\s*(\d{1,2})\b/i);
-  if (rooms) return clampRooms(Number(rooms[1]));
-  // Un T4 compte 4 pièces, séjour compris : 3 chambres en général.
-  const pieces = text.match(/\b[TF](\d)\b/) ?? text.match(/(\d{1,2})\s*pi[èe]ces?\b/i) ?? text.match(/pi[èe]ces?\s*:?\s*(\d{1,2})\b/i);
-  return pieces ? clampRooms(Math.max(1, Number(pieces[1]) - 1)) : undefined;
+  const counts = [
+    ...Array.from(text.matchAll(/(?<![\d,.])(\d{1,2})\s*(?:grandes?\s+|belles?\s+|vraies?\s+)?chambres?(?![a-z])/gi)),
+    ...Array.from(text.matchAll(/(?:nombre de chambres|chambres)\s*:?\s*(\d{1,2})(?!\s*(?:m²|m2|[\d,.]))/gi))
+  ].map((m) => Number(m[1]));
+  const value = onlyValue(counts);
+  return value !== undefined && value >= 1 && value <= 10 ? value : undefined;
 }
 
-function clampRooms(n: number): number | undefined {
-  return n >= 1 && n <= 10 ? n : undefined;
+function findBathrooms(text: string): number | undefined {
+  const baths = Array.from(text.matchAll(/(\d)\s*(?:salles?\s+de\s+bains?|sdb(?![a-z]))/gi)).map((m) => Number(m[1]));
+  const showers = Array.from(text.matchAll(/(\d)\s*salles?\s+d['’]eau/gi)).map((m) => Number(m[1]));
+  // Les deux à la fois : le total n'est pas écrit, on ne calcule pas.
+  if (baths.length > 0 && /salles?\s+d['’]eau/i.test(text)) return undefined;
+  return onlyValue(baths.length > 0 ? baths : showers);
 }
+
+const PLACE_NAME = "[A-ZÀ-Ý][A-Za-zÀ-ÿ'’\\-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’\\-]+)*";
 
 function findPlace(text: string): { city?: string; postalCode?: string } {
-  const before = text.match(/([A-ZÀ-Ý][A-Za-zÀ-ÿ'’\-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’\-]+)*)(?:\s+\d{1,2}(?:er|e|ème|eme)?)?\s*\(?(\d{5})\b/);
-  const after = text.match(/\b(\d{5})\)?[ ,]+([A-ZÀ-Ý][A-Za-zÀ-ÿ'’\-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’\-]+)*)/);
-  const known = findCityInText(text)?.city;
-  const postalCode = after?.[1] ?? before?.[2];
-  const written = after?.[2] ?? before?.[1];
-  if (!postalCode) return { city: known };
-  // Le nom à côté du code postal prime ; on reprend l'orthographe connue si possible.
-  const near = written ? findCityInText(written)?.city : undefined;
-  return { postalCode, city: near ?? (written && written.length > 2 ? written : known) };
+  const clean = text.replace(/(?:r[ée]f(?:[ée]rence)?|siren|siret|rcs)\.?\s*(?:annonce)?\s*:?\s*[\w-]+/gi, " ");
+  const after = Array.from(clean.matchAll(new RegExp(`(?<!\\d)(\\d{5})\\)?[ ,]+(${PLACE_NAME})`, "g"))).map((m) => ({ postalCode: m[1], name: m[2] }));
+  const before = Array.from(clean.matchAll(new RegExp(`(${PLACE_NAME})(?:\\s+\\d{1,2}(?:er|e|ème|eme)?)?\\s*\\(?(\\d{5})(?!\\d)`, "g"))).map((m) => ({ postalCode: m[2], name: m[1] }));
+  const postalCode = onlyValue([...after, ...before].map((p) => p.postalCode));
+  if (!postalCode) return {};
+  const names = [...before, ...after].map((p) => p.name);
+  // L'orthographe connue d'abord ; sinon le nom tel qu'il est écrit.
+  const known = onlyValue(names.map((n) => findCityInText(n)?.city).filter((c): c is string => Boolean(c)));
+  return { postalCode, city: known ?? onlyValue(names) };
+}
+
+function findAddress(text: string): string | undefined {
+  const street = /\b\d{1,4}\s?(?:bis|ter)?,?\s+(?:rue|avenue|av\.|boulevard|bd|cours|place|quai|chemin|impasse|all[ée]e|route|passage|mont[ée]e|square)\s+[^\n,.;(]{2,60}/gi;
+  return onlyValue(
+    Array.from(text.matchAll(street))
+      .filter((m) => !/(?:agence|si[èe]ge|bureaux?)[^.]{0,60}$/i.test(around(text, m, 80, 0).before))
+      .map((m) => m[0].replace(/\s+\d{5}.*$/, "").trim())
+  );
+}
+
+function findDpe(text: string): string | undefined {
+  const label = /(?:DPE|[Cc]lasse\s+(?:[ée]nergie|[ée]nerg[ée]tique)|[ÉEée]nergie)\s*(?:\(DPE\))?\s*:?\s*(?:classe\s+)?([A-G])(?![A-Za-zÀ-ÿ'’])(?!\s+[A-G](?![A-Za-z]))/g;
+  return onlyValue(Array.from(text.matchAll(label)).map((m) => m[1]));
 }
 
 function findTitle(text: string): string | undefined {
@@ -151,19 +230,10 @@ const TYPE_NAMES: Record<PropertyType, string> = {
   SINGLE_ROOM: "Chambre"
 };
 
+/** Sans chiffre : si la personne corrige une case, la description reste vraie. */
 function summarize(p: ParsedListing): string {
-  const rooms = p.numberOfRooms ? `${p.numberOfRooms} chambre${p.numberOfRooms > 1 ? "s" : ""}` : null;
-  const facts = [
-    p.surfaceM2 ? `${String(p.surfaceM2).replace(".", ",")} m²` : null,
-    p.propertyType === "SINGLE_ROOM" ? null : rooms,
-    p.furnished === true ? "meublé" : p.furnished === false ? "non meublé" : null,
-    p.hasBalcony ? "balcon ou terrasse" : null,
-    p.hasParking ? "parking" : null,
-    p.hasElevator ? "ascenseur" : null
-  ].filter(Boolean);
-  const place = [p.neighborhood, p.city].filter(Boolean).join(", ");
   const name = p.propertyType ? TYPE_NAMES[p.propertyType] : "Logement";
-  return `${name}${place ? ` à ${place}` : ""}${facts.length ? ` : ${facts.join(", ")}` : ""}. Tous les détails sont dans l'annonce d'origine.`;
+  return `${name}${p.city ? ` à ${p.city}` : ""}. Tous les détails sont dans l'annonce d'origine.`;
 }
 
 /** Retire les champs non trouvés, pour ne jamais écraser une saisie par du vide. */
@@ -178,43 +248,34 @@ export function parseListingText(link: string, text: string): ParsedListing {
   const slug = sourceUrl ? decodeURIComponentSafe(new URL(sourceUrl).pathname).replace(/[-_/.]+/g, " ") : "";
 
   const place = findPlace(body);
-  const city = place.city ?? findCityInText(slug)?.city;
   const title = findTitle(body);
-  const surface = body.match(/(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:m²|m2\b|mètres? carrés?)/i);
-  const baths = body.match(/(\d)\s*(?:salles?\s+(?:de\s+bains?|d['’]eau)|sdb\b)/i);
-  const dpe = body.match(/(?:DPE|[Cc]lasse\s+(?:[ée]nergie|[ée]nerg[ée]tique)|[ÉEée]nergie)\s*(?:\(DPE\))?\s*:?\s*(?:classe\s+)?([A-G])(?![A-Za-zÀ-ÿ])/);
-  const address = body.match(
-    /\b\d{1,4}\s?(?:bis|ter)?,?\s+(?:rue|avenue|av\.|boulevard|bd|cours|place|quai|chemin|impasse|all[ée]e|route|passage|mont[ée]e|square)\s+[^\n,.;(]{2,60}/i
-  );
-  const pets = /animaux\s*(?:de compagnie\s*)?:?\s*(?:non|pas)\b|pas d['’]animaux|animaux\s+(?:non\s+accept|interdit|refus)/i.test(body)
-    ? false
-    : /animaux\s*(?:de compagnie\s*)?:?\s*(?:accept|autoris|bienvenus|oui)/i.test(body)
-      ? true
-      : undefined;
+  // « proche de Lyon » ne veut pas dire « à Lyon ».
+  const titlePlace = (title ?? "").replace(/(?:proche|pr[èe]s|[àa] c[ôo]t[ée]|proximit[ée]|\d+\s*(?:min(?:utes?)?|km))\s+(?:de\s+|du\s+|d['’])?[^,.\n]*/gi, " ");
+  const city = place.city ?? findCityInText(titlePlace)?.city ?? findCityInText(slug)?.city;
+  const rent = findRent(body);
+  const petsNo = /animaux\s*(?:de compagnie\s*)?:?\s*(?:non|pas)(?![a-z])|pas d['’]animaux|animaux\s+(?:non\s+accept|interdit|refus)/i.test(body);
+  const petsYes = /animaux\s*(?:de compagnie\s*)?:?\s*(?:accept|autoris|bienvenus|oui)/i.test(body);
+  const empty = /non[ -]meubl|\bvide\b(?!-|\s+(?:sanitaire|ordures))/i.test(body);
+  const furnished = /meubl[ée]/i.test(body.replace(/non[ -]meubl[ée]e?s?/gi, " "));
 
   const parsed: ParsedListing = {
     sourceUrl,
     source: sourceUrl ? sourceFromUrl(sourceUrl) : undefined,
     propertyType: findPropertyType(title ?? "") ?? findPropertyType(body) ?? findPropertyType(slug),
-    totalRentEuros: findRent(body),
-    chargesIncluded: /charges\s+(?:comprises|incluses)|(?:€|euros?)\s*cc\b/i.test(body)
-      ? true
-      : /hors\s+charges|(?:€|euros?)\s*hc\b/i.test(body)
-        ? false
-        : undefined,
-    surfaceM2: surface && toNumber(surface[1]) >= 5 ? toNumber(surface[1]) : undefined,
+    totalRentEuros: rent.value,
+    chargesIncluded: rent.chargesIncluded,
+    surfaceM2: findSurface(body),
     numberOfRooms: findRooms(body),
-    numberOfBathrooms: baths ? Number(baths[1]) : undefined,
-    furnished: /non[ -]meubl|\bvide\b/i.test(body) ? false : /meubl[ée]/i.test(body) ? true : undefined,
-    dpeRating: dpe?.[1],
+    numberOfBathrooms: findBathrooms(body),
+    furnished: empty === furnished ? undefined : furnished,
+    dpeRating: findDpe(body),
     hasBalcony: findFeature(body, "balcon|terrasse"),
     hasParking: findFeature(body, "parking|garage|stationnement"),
     hasElevator: findFeature(body, "ascenseur"),
-    petsAllowed: pets,
-    address: address?.[0].replace(/\s+\d{5}.*$/, "").trim(),
+    petsAllowed: petsNo === petsYes ? undefined : petsYes,
+    address: findAddress(body),
     postalCode: place.postalCode,
-    city,
-    neighborhood: city && normalizeCityName(city) === "lyon" ? parseSearchQuery(body).neighborhoodHint : undefined
+    city
   };
   if (body.trim()) {
     parsed.title = title ?? (parsed.propertyType && city ? `${TYPE_NAMES[parsed.propertyType]} à ${city}` : undefined);
@@ -230,6 +291,3 @@ function decodeURIComponentSafe(text: string): string {
     return text;
   }
 }
-
-/** Villes proposées dans le formulaire. */
-export const CITY_SUGGESTIONS = BIG_CITIES;

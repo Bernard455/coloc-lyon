@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/auth-helpers";
+import { REMOVAL_REPORTS } from "@/lib/memberListings";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,11 @@ export async function GET() {
       totalRent: true,
       numberOfRooms: true,
       createdAt: true,
+      reports: { where: { status: "PENDING", comment: { in: Object.values(REMOVAL_REPORTS).map((r) => r.comment) } }, select: { id: true }, take: 1 },
       _count: { select: { favorites: true } }
     }
   });
   return NextResponse.json({
-    listings: listings.map(({ totalRent, _count, ...l }) => ({ ...l, totalRentEuros: totalRent / 100, favorites: _count.favorites }))
+    listings: listings.map(({ totalRent, _count, reports, ...l }) => ({ ...l, removalRequested: reports.length > 0, totalRentEuros: totalRent / 100, favorites: _count.favorites }))
   });
 }

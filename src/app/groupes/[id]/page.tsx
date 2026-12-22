@@ -1,128 +1,214 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { HouseIllustration } from "@/components/HouseIllustration";
 import { ListingCard } from "@/components/ListingCard";
+import { SiteHeader } from "@/components/SiteHeader";
+import { displayName, initials, inviteLink, SELECTION_SORT_LABELS, sortSelection, type SelectionSort } from "@/lib/groupView";
 import { listingToDTO } from "@/lib/listingDTO";
 import type { ListingDTO } from "@/types/listing";
 
-interface GroupMember {
+interface Person {
   id: string;
-  user: { id: string; name: string | null; email: string; image: string | null };
+  name: string | null;
+  email: string;
 }
 
 interface SharedFavorite {
   id: string;
   note: string | null;
   listingId: string;
-  listing: any | null; // shape brut de Prisma (photos incluses) — null si l'annonce a été retirée
+  listing: any | null; // shape brut de Prisma (photos incluses), null si l'annonce a été retirée
   listingAvailable: boolean;
-  listingRemoved: boolean;
-  user: { id: string; name: string | null; email: string };
+  user: Person;
 }
 
 interface GroupDetail {
   id: string;
   name: string;
   inviteCode: string;
-  members: GroupMember[];
+  members: { id: string; user: Person }[];
   favorites: SharedFavorite[];
 }
 
+const MAX_PEOPLE = 8;
+const STEP = "grid h-11 w-11 place-items-center rounded-full border-2 border-brand-500 text-xl font-bold text-brand-500 disabled:opacity-40 dark:text-brand-300";
+
 export default function GroupDetailPage({ params }: { params: { id: string } }) {
   const [group, setGroup] = useState<GroupDetail | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [people, setPeople] = useState<number | null>(null);
+  const [sort, setSort] = useState<SelectionSort>("recent");
+  const [compared, setCompared] = useState<string[]>([]);
 
-  function load() {
-    fetch(`/api/groups/${params.id}`)
+  const load = useCallback(() => {
+    fetch(`/api/groups/${encodeURIComponent(params.id)}`)
       .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json()).error || "Erreur");
-        return r.json();
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data) throw new Error(data?.error ?? "Groupe introuvable");
+        setGroup(data.group);
       })
-      .then((data) => setGroup(data.group))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Groupe introuvable"));
+  }, [params.id]);
 
-  useEffect(load, [params.id]);
+  useEffect(load, [load]);
 
-  function copyInvite() {
+  async function copyInvite() {
     if (!group) return;
-    navigator.clipboard.writeText(group.inviteCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const link = inviteLink(window.location.origin, group.inviteCode);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      window.prompt("Copie ce lien d'invitation :", link);
+    }
   }
 
   async function unshare(listingId: string) {
-    await fetch(`/api/groups/${params.id}/favorites`, { method: "DELETE", body: JSON.stringify({ listingId }) });
+    if (!window.confirm("Retirer ce logement du groupe, pour tous les membres ?")) return;
+    setActionError(null);
+    const res = await fetch(`/api/groups/${encodeURIComponent(params.id)}/favorites`, { method: "DELETE", body: JSON.stringify({ listingId }) }).catch(() => null);
+    if (!res?.ok) setActionError("Le logement n'a pas été retiré, réessaie.");
+    setCompared((prev) => prev.filter((id) => id !== listingId));
     load();
   }
 
-  if (loading) return <main className="mx-auto max-w-6xl px-4 py-8"><p className="text-gray-500">Chargement…</p></main>;
   if (error || !group) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <a href="/groupes" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour aux groupes</a>
-        <p className="text-red-600">{error ?? "Groupe introuvable"}</p>
-      </main>
+      <>
+        <SiteHeader />
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          {error ? (
+            <>
+              <p role="alert" className="mb-4 text-lg text-red-600">{error}</p>
+              <Link href="/groupes" className="btn-outline">Voir mes groupes</Link>
+            </>
+          ) : (
+            <p className="text-ink-muted">Chargement…</p>
+          )}
+        </main>
+      </>
     );
   }
 
+  const count = people ?? Math.min(MAX_PEOPLE, Math.max(2, group.members.length));
+  const items = sortSelection(
+    group.favorites.map((f) => ({
+      ...f,
+      available: f.listingAvailable,
+      listing: f.listing ? (listingToDTO(f.listing) as ListingDTO) : null
+    })),
+    sort
+  );
+  const cheapest = sortSelection(items, "price").find((i) => i.listing && i.available)?.listing ?? null;
+
+  function toggleCompare(id: string) {
+    setCompared((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]));
+  }
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <a href="/groupes" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour aux groupes</a>
+    <>
+      <SiteHeader />
+      <main className="pb-24">
+        <section className="overflow-hidden bg-brand-500 text-white">
+          <div className="mx-auto grid max-w-6xl items-end gap-6 px-4 pt-8 sm:px-6 md:grid-cols-[1.3fr_1fr]">
+            <div className="min-w-0 pb-10">
+              <Link href="/groupes" className="font-semibold underline-offset-4 hover:underline">Mes groupes</Link>
+              <h1 className="mt-3 break-words font-display text-5xl font-bold leading-none tracking-tight sm:text-6xl">{group.name}</h1>
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-3">
+                {group.members.map((m) => (
+                  <li key={m.id} className="flex items-center gap-2 font-semibold">
+                    <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-full bg-white font-bold text-brand-500">{initials(m.user)}</span>
+                    {displayName(m.user)}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={copyInvite} className="btn-accent mt-7">{copied ? "Lien copié, envoie-le" : "Inviter quelqu'un"}</button>
+              <span role="status" className="sr-only">{copied ? "Lien d'invitation copié" : ""}</span>
+            </div>
+            <HouseIllustration people={group.members.length} className="mx-auto w-full max-w-[380px]" />
+          </div>
+        </section>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">👥 {group.name}</h1>
-        <button onClick={copyInvite} className="btn-secondary text-sm">
-          {copied ? "Copié !" : `🔗 Code d'invitation : ${group.inviteCode}`}
-        </button>
-      </div>
-
-      <div className="mb-8 flex flex-wrap gap-2">
-        {group.members.map((m) => (
-          <span key={m.id} className="badge bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-            {m.user.name || m.user.email}
-          </span>
-        ))}
-      </div>
-
-      <h2 className="mb-4 font-semibold">Favoris partagés par le groupe</h2>
-      {group.favorites.length === 0 ? (
-        <p className="text-gray-500">
-          Aucun favori partagé pour l'instant. Depuis les résultats de recherche, ajoute un logement en favori puis
-          partage-le dans ce groupe.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {group.favorites.map((f) => (
-            <div key={f.id} className="space-y-2">
-              {f.listing ? (
-                <>
-                  {!f.listingAvailable && (
-                    <p role="status" className="badge-warning rounded-lg p-2 text-xs font-medium">⚠️ Ce logement n'est plus disponible.</p>
-                  )}
-                  <ListingCard listing={listingToDTO(f.listing)} />
-                </>
-              ) : (
-                <div className="card p-4 text-sm text-gray-500">
-                  Cette annonce a été retirée du site et n'est plus consultable.
-                </div>
-              )}
-              <div className="rounded-lg border border-gray-100 p-3 text-xs dark:border-gray-800">
-                <p className="text-gray-500">
-                  Ajouté par <span className="font-medium">{f.user.name || f.user.email}</span>
+        <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <h2 className="title-display text-3xl">Notre sélection</h2>
+              {cheapest && (
+                <p className="mt-1 text-lg text-ink-muted dark:text-gray-400">
+                  À partir de <strong className="text-brand-500 dark:text-brand-300">{Math.ceil(cheapest.totalRentEuros / count).toLocaleString("fr-FR")} € chacun</strong>
                 </p>
-                {f.note && <p className="mt-1 italic text-gray-600 dark:text-gray-300">"{f.note}"</p>}
-                <button onClick={() => unshare(f.listingId)} className="mt-2 text-red-500 hover:underline">
-                  Retirer du groupe
-                </button>
+              )}
+            </div>
+            <Link href="/ajouter" className="btn-outline">Ajouter un logement</Link>
+          </div>
+          {actionError && <p role="alert" className="mt-4 font-semibold text-red-600">{actionError}</p>}
+
+          {items.length === 0 ? (
+            <div className="mt-6 rounded-xl2 bg-brand-50 p-8 text-ink">
+              <p className="font-display text-2xl font-bold tracking-tight">La sélection est encore vide</p>
+              <p className="mt-2 max-w-[56ch] text-lg">Ajoute un logement vu sur un autre site, ou choisis-en un ici et partage-le depuis tes favoris.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link href="/ajouter" className="btn-accent">Ajouter un logement</Link>
+                <Link href="/#resultats" className="btn-outline">Voir les logements</Link>
               </div>
             </div>
-          ))}
+          ) : (
+            <>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl2 bg-brand-50 px-5 py-4 text-ink dark:bg-gray-800 dark:text-gray-100">
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold" aria-live="polite">Loyer pour {count} colocataires</span>
+                  <button type="button" aria-label="Un colocataire de moins" disabled={count <= 2} onClick={() => setPeople(count - 1)} className={STEP}>−</button>
+                  <button type="button" aria-label="Un colocataire de plus" disabled={count >= MAX_PEOPLE} onClick={() => setPeople(count + 1)} className={STEP}>+</button>
+                </div>
+                <label className="flex items-center gap-3 font-semibold">
+                  Trier
+                  <select value={sort} onChange={(e) => setSort(e.target.value as SelectionSort)} className="min-h-[44px] rounded-full border-2 border-brand-200 bg-white px-4 text-ink">
+                    {Object.entries(SELECTION_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <ul className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {items.map((f) => (
+                  <li key={f.id} className="flex flex-col">
+                    {!f.available && f.listing && <p role="status" className="badge badge-warning mb-2 self-start">Ce logement n'est plus disponible</p>}
+                    {f.listing ? (
+                      <ListingCard
+                        listing={{ ...f.listing, pricePerPersonEuros: Math.ceil(f.listing.totalRentEuros / count) }}
+                        groupSize={count}
+                        onToggleCompare={f.available ? toggleCompare : undefined}
+                        isCompared={compared.includes(f.listingId)}
+                      />
+                    ) : (
+                      <p className="rounded-xl2 bg-brand-50 p-6 text-ink">Cette annonce a été retirée du site.</p>
+                    )}
+                    <div className="mt-3 flex items-start gap-3 px-1">
+                      <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{initials(f.user)}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold">Proposé par {displayName(f.user)}</p>
+                        {f.note && <p className="break-words text-ink-muted dark:text-gray-400">« {f.note} »</p>}
+                        <button type="button" onClick={() => unshare(f.listingId)} className="min-h-[44px] text-ink-muted underline underline-offset-4 hover:text-ink dark:text-gray-400">Retirer du groupe</button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
-      )}
-    </main>
+
+        {compared.length > 0 && (
+          <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl2 bg-ink px-6 py-4 text-white shadow-search">
+            <p role="status" className="font-semibold">{compared.length === 1 ? "Choisis un deuxième logement" : "Deux logements choisis"}</p>
+            {compared.length === 2 && <Link href={`/comparateur?ids=${compared.join(",")}&colocs=${count}`} className="btn-accent">Comparer</Link>}
+          </div>
+        )}
+      </main>
+    </>
   );
 }

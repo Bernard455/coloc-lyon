@@ -59,7 +59,6 @@ describe("texte de l'annonce", () => {
       dpeRating: "C",
       city: "Lyon",
       postalCode: "69007",
-      neighborhood: "Guillotière",
       address: "12 rue de la Guillotière",
       hasBalcony: true,
       hasElevator: false,
@@ -81,10 +80,46 @@ describe("texte de l'annonce", () => {
     expect(parseListingText("", "Loyer : 1.450,50 € CC").totalRentEuros).toBe(1450);
   });
 
-  it("déduit les chambres du nombre de pièces", () => {
-    expect(parseListingText("", "Appartement T4 vide de 80m2").numberOfRooms).toBe(3);
-    expect(parseListingText("", "Appartement T4 vide de 80m2").furnished).toBe(false);
-    expect(parseListingText("", "Maison 6 pièces").numberOfRooms).toBe(5);
+  it("ne prend jamais la surface d'une pièce pour celle du logement", () => {
+    const surface = (text: string) => parseListingText("", text).surfaceM2;
+    expect(surface("Chambre de 12 m², séjour 30 m², terrasse : 15 m²")).toBeUndefined();
+    expect(surface("Appartement de 82,5 m² avec une chambre de 12 m² et 15 m² de terrasse")).toBe(82.5);
+    expect(surface("Surface habitable : 95 m²\nTerrain 300 m²\nCuisine (10 m²)")).toBe(95);
+    expect(surface("T4 avec 3 chambres, 95 m2")).toBe(95);
+    expect(surface("3 chambres de 11 m² chacune")).toBeUndefined();
+    expect(surface("Maison 110 m² sur un terrain de 400 m²")).toBe(110);
+  });
+
+  it("laisse vide quand deux valeurs sont possibles (autres annonces copiées avec)", () => {
+    const p = parseListingText(
+      "",
+      "Appartement 95 m² 4 chambres 1550 € 69007 Lyon\nAnnonces similaires\nAppartement 60 m² 2 chambres 980 € 69100 Villeurbanne"
+    );
+    for (const key of ["surfaceM2", "numberOfRooms", "totalRentEuros", "postalCode"] as const) expect(p[key]).toBeUndefined();
+  });
+
+  it("ne devine pas les chambres d'un T4 ni un total de salles d'eau", () => {
+    const p = parseListingText("", "Appartement T4 vide de 80m2, 1 salle de bain et 1 salle d'eau");
+    expect(p.numberOfRooms).toBeUndefined();
+    expect(p.numberOfBathrooms).toBeUndefined();
+    expect(p.furnished).toBe(false);
+  });
+
+  it("lit les formes courantes du loyer", () => {
+    const rent = (text: string) => parseListingText("", text);
+    expect(rent("Loyer charges comprises : 1 550 €")).toMatchObject({ totalRentEuros: 1550, chargesIncluded: true });
+    expect(rent("1 400 € HC, 1 550 € CC")).toMatchObject({ totalRentEuros: 1550, chargesIncluded: true });
+    expect(rent("Loyer 1400 € hors charges, dont 100 € de charges")).toMatchObject({ totalRentEuros: 1400, chargesIncluded: false });
+    expect(rent("Loyer 1550 €/mois dont 150 € de charges\nDépôt de garantie\n3 100 €").totalRentEuros).toBe(1550);
+    expect(rent("400 € par personne").totalRentEuros).toBeUndefined();
+  });
+
+  it("n'annonce pas un équipement incertain", () => {
+    expect(parseListingText("", "Parking public à proximité, garage à vélos").hasParking).toBeUndefined();
+    expect(parseListingText("", "Parking en option").hasParking).toBeUndefined();
+    expect(parseListingText("", "Bel appartement proche de Lyon").city).toBeUndefined();
+    expect(parseListingText("", "DPE : A B C D E F G").dpeRating).toBeUndefined();
+    expect(parseListingText("", "Agence du Parc, 5 rue Victor Hugo").address).toBeUndefined();
   });
 
   it("lit une ville avant ou après le code postal", () => {

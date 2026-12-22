@@ -172,16 +172,14 @@ export function canManageListing(
       return allow;
 
     case "markUnavailable":
-      if (!staff && !owner) return deny("Seul le propriétaire ou l'équipe peut faire cela");
+      // L'auteur ne retire pas lui-même : il pourrait cacher un bon logement
+      // aux autres. Il envoie une demande (requestRemoval) à l'équipe.
+      if (!staff) return deny("L'équipe vérifie avant de retirer une annonce");
       if (listing.status === "RENTED") return deny("L'annonce est déjà marquée indisponible");
-      if (!staff && OWNER_LOCKED_STATUSES.includes(listing.status)) {
-        return deny("Cette annonce est verrouillée par la modération");
-      }
       return allow;
 
     case "archive":
-      // Pour le propriétaire, « supprimer » = archiver (restaurable par l'équipe).
-      if (!staff && !owner) return deny("Seul le propriétaire ou l'équipe peut supprimer cette annonce");
+      if (!staff) return deny("L'équipe vérifie avant de retirer une annonce");
       if (listing.status === "ARCHIVED") return deny("L'annonce est déjà archivée");
       return allow;
 

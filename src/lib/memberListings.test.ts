@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addListingDecision, MAX_LISTINGS_PER_DAY } from "./memberListings";
+import { addListingDecision, canChangeSourceUrl, MAX_LISTINGS_PER_DAY } from "./memberListings";
 import { canManageListing } from "./listingPermissions";
 
 describe("ajout par les membres", () => {
@@ -11,6 +11,16 @@ describe("ajout par les membres", () => {
     expect(addListingDecision(member, MAX_LISTINGS_PER_DAY - 1).allowed).toBe(true);
     expect(addListingDecision(member, MAX_LISTINGS_PER_DAY).allowed).toBe(false);
     expect(addListingDecision({ userId: "m", role: "MODERATOR" }, 500).allowed).toBe(true);
+  });
+  it("empêche l'auteur de retirer son annonce ou de cacher le vrai lien", () => {
+    const author = { userId: "auteur", role: "USER" as const };
+    const listing = { status: "ACTIVE" as const, createdById: "auteur" };
+    expect(canManageListing(author, "markUnavailable", listing).allowed).toBe(false);
+    expect(canManageListing(author, "archive", listing).allowed).toBe(false);
+    expect(canManageListing({ userId: "m", role: "MODERATOR" }, "markUnavailable", listing).allowed).toBe(true);
+    expect(canChangeSourceUrl(author, "https://a.fr/1?utm_source=x", "https://a.fr/1")).toBe(true);
+    expect(canChangeSourceUrl(author, "https://a.fr/1", "https://a.fr/2")).toBe(false);
+    expect(canChangeSourceUrl({ userId: "m", role: "MODERATOR" }, "https://a.fr/1", "https://a.fr/2")).toBe(true);
   });
   it("réserve la modification à l'auteur et à l'équipe", () => {
     const listing = { status: "ACTIVE" as const, createdById: "auteur" };
