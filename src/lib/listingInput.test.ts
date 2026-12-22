@@ -26,10 +26,18 @@ describe("listingInputSchema", () => {
     }
   });
 
+  it("enregistre le lien sans suivi publicitaire, à la création comme à la modification", () => {
+    const r = listingInputSchema.parse({ ...valid, sourceUrl: "https://example.org/annonce/1?utm_source=x&id=2#photos" });
+    expect(r.sourceUrl).toBe("https://example.org/annonce/1?id=2");
+    expect(listingInputSchema.parse({ ...valid, sourceUrl: "https://example.org/#/annonce/1" }).sourceUrl).toBe("https://example.org/#/annonce/1");
+  });
+
   it("refuse les entrées invalides sans lever d'exception (→ 400)", () => {
     expect(listingInputSchema.safeParse({ ...valid, totalRentEuros: -5 }).success).toBe(false);
     expect(listingInputSchema.safeParse({ ...valid, sourceUrl: "pas une url" }).success).toBe(false);
     expect(listingInputSchema.safeParse({ ...valid, numberOfRooms: 0 }).success).toBe(false);
+    expect(listingInputSchema.safeParse({ ...valid, sourceUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(listingInputSchema.safeParse({ ...valid, photos: ["data:text/html,x"] }).success).toBe(false);
     expect(listingInputSchema.safeParse(null).success).toBe(false);
   });
 });

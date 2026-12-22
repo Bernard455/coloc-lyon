@@ -7,17 +7,18 @@ import { signIn, signOut, useSession } from "next-auth/react";
 const MAIN_LINKS = [
   { href: "/#resultats", label: "Logements" },
   { href: "/favoris", label: "Favoris" },
-  { href: "/groupes", label: "Mon groupe" }
+  { href: "/groupes", label: "Mon groupe" },
+  { href: "/ajouter", label: "Ajouter un logement" }
 ];
 
 const MORE_LINKS = [
+  { href: "/mes-annonces", label: "Mes annonces" },
   { href: "/comparateur", label: "Comparateur" },
   { href: "/alertes", label: "Alertes" },
   { href: "/dashboard", label: "Tableau de bord" }
 ];
 
 const TEAM_LINKS = [
-  { href: "/admin/ajouter-annonce", label: "Ajouter une annonce", adminOnly: false },
   { href: "/admin/annonces", label: "Gérer les annonces", adminOnly: false },
   { href: "/admin/signalements", label: "Signalements", adminOnly: false },
   { href: "/admin/messages", label: "Messages", adminOnly: false },

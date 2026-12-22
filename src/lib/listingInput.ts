@@ -1,14 +1,22 @@
 /**
- * Saisie d'une annonce par l'équipe (création et modification) : schéma
+ * Saisie d'une annonce par un membre ou l'équipe (création et modification) : schéma
  * zod commun et conversion vers les colonnes Prisma. Logique pure, sans
  * dépendance serveur.
  */
 import { z } from "zod";
+import { extractListingUrl } from "@/lib/listingTextParser";
 
 export const LISTING_SOURCES = [
   "LEBONCOIN", "SELOGER", "BIENICI", "PAP", "STUDAPART", "CARTE_DES_COLOCS",
   "LOCSERVICE", "JINKA", "LOGIC_IMMO", "AGENCY", "STUDENT_RESIDENCE", "OTHER"
 ] as const;
+
+/** Lien web classique : refuse « javascript: » et autres, qui s'exécuteraient au clic. */
+const webUrl = z
+  .string()
+  .url()
+  .max(2000)
+  .refine((u) => /^https?:\/\//i.test(u), "Le lien doit commencer par http:// ou https://");
 
 export const listingInputSchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -20,28 +28,44 @@ export const listingInputSchema = z.object({
   numberOfRooms: z.number().int().min(1).max(10),
   numberOfBathrooms: z.number().int().min(0).max(20).optional(),
   furnished: z.boolean().optional(),
-  dpeRating: z.string().optional(),
+  dpeRating: z.enum(["A", "B", "C", "D", "E", "F", "G"]).optional(),
   hasBalcony: z.boolean().optional(),
   hasParking: z.boolean().optional(),
   petsAllowed: z.boolean().optional(),
   hasElevator: z.boolean().optional(),
   fourthRoomStatus: z.enum(["UNKNOWN", "COMPATIBLE", "NOT_COMPATIBLE"]).optional(),
   fourthRoomNote: z.string().max(1000).optional(),
-  address: z.string().trim().min(3),
-  postalCode: z.string().trim().min(4),
-  city: z.string().trim().min(2),
-  neighborhood: z.string().optional(),
+  address: z.string().trim().min(3).max(200),
+  postalCode: z.string().trim().min(4).max(10),
+  city: z.string().trim().min(2).max(80),
+  neighborhood: z.string().max(100).optional(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  photos: z.array(z.string().url()).max(30).default([]),
-  contactName: z.string().optional(),
-  contactPhone: z.string().optional(),
-  contactEmail: z.string().email().optional(),
-  contactWhatsapp: z.string().optional(),
-  agencyName: z.string().optional(),
-  sourceUrl: z.string().url(),
+  photos: z.array(webUrl).max(30).default([]),
+  contactName: z.string().max(120).optional(),
+  contactPhone: z.string().max(40).optional(),
+  contactEmail: z.string().email().max(200).optional(),
+  contactWhatsapp: z.string().max(40).optional(),
+  agencyName: z.string().max(120).optional(),
+  // Sans paramètres de suivi, pour reconnaître une annonce déjà présente.
+  sourceUrl: webUrl.transform((u) => extractListingUrl(u) ?? u),
   originalSource: z.enum(LISTING_SOURCES).default("OTHER")
 });
+
+export const SOURCE_LABELS: Record<(typeof LISTING_SOURCES)[number], string> = {
+  LEBONCOIN: "Leboncoin",
+  SELOGER: "SeLoger",
+  BIENICI: "Bien'ici",
+  PAP: "PAP",
+  STUDAPART: "Studapart",
+  CARTE_DES_COLOCS: "La Carte des Colocs",
+  LOCSERVICE: "LocService",
+  JINKA: "Jinka",
+  LOGIC_IMMO: "Logic-Immo",
+  AGENCY: "Agence",
+  STUDENT_RESIDENCE: "Résidence étudiante",
+  OTHER: "Autre"
+};
 
 export type ListingInput = z.infer<typeof listingInputSchema>;
 

@@ -21,7 +21,7 @@ export interface SiteContentData {
 const DEFAULT_FAQ: FaqItem[] = [
   {
     q: "Comment ajouter une annonce que j'ai trouvée sur LeBonCoin ou PAP ?",
-    a: "Depuis l'accueil, clique sur \"Ajouter une annonce\". Recopie les infos et colle le lien vers l'annonce originale — l'adresse est localisée automatiquement, et un score qualité est calculé."
+    a: "Connecte-toi, puis clique sur \"Ajouter un logement\". Colle le lien et le texte de l'annonce : une grande partie du formulaire se remplit toute seule. Vérifie, puis partage le logement à ton groupe."
   },
   {
     q: "Le site va-t-il chercher les annonces tout seul ?",

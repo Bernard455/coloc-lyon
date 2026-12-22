@@ -4,6 +4,11 @@ import { prisma } from "@/lib/db";
 import { PROPERTY_TYPE_PRIORITY, type ListingDTO, type PropertyType, type SortOption } from "@/types/listing";
 import type { Prisma } from "@prisma/client";
 import { amenityFlagsFromListing, amenityWhere, parseAmenities } from "@/lib/amenities";
+import { z } from "zod";
+import { getCurrentActor } from "@/lib/adminAuth";
+import { listingInputSchema } from "@/lib/listingInput";
+import { addListingDecision } from "@/lib/memberListings";
+import { countRecentListings, createListing, findExistingListing } from "@/lib/listingService";
 import { maxTotalRentCents, parsePeople, parsePositiveNumber, pricePerPersonEuros } from "@/lib/groupRent";
 
 export const dynamic = "force-dynamic";
@@ -145,4 +150,35 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros });
+}
+
+const confirmSchema = z.object({ confirmDuplicate: z.boolean().optional() });
+
+/**
+ * POST /api/listings — ajout d'un logement par un membre connecté. L'annonce
+ * est en ligne tout de suite et lui appartient (« Mes annonces »).
+ * 409 = déjà sur le site ; un doublon seulement probable peut être confirmé.
+ */
+export async function POST(req: NextRequest) {
+  const actor = await getCurrentActor();
+  if (!actor.userId) return NextResponse.json({ error: "Connecte-toi pour ajouter un logement" }, { status: 401 });
+
+  const body = await req.json().catch(() => null);
+  const parsed = listingInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Certaines informations sont invalides", details: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const decision = addListingDecision(actor, await countRecentListings(actor.userId));
+  if (!decision.allowed) return NextResponse.json({ error: decision.reason }, { status: 429 });
+
+  const data = parsed.data;
+  const existing = await findExistingListing(data);
+  const confirmed = confirmSchema.safeParse(body).data?.confirmDuplicate === true;
+  if (existing && (existing.sameLink || !confirmed)) {
+    return NextResponse.json({ error: "Ce logement semble déjà être sur le site", existing }, { status: 409 });
+  }
+
+  const listing = await createListing(data, actor);
+  return NextResponse.json({ listing: { id: listing.id, title: listing.title } }, { status: 201 });
 }

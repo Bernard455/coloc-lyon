@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { LYON_METRO_CITIES } from "@/types/listing";
-import { LISTING_SOURCES } from "@/lib/listingInput";
+import { BIG_CITIES } from "@/lib/citySearch";
+import { LISTING_SOURCES, SOURCE_LABELS } from "@/lib/listingInput";
 
 const PROPERTY_TYPES = [
   { value: "APARTMENT", label: "Appartement entier" },
@@ -62,24 +62,27 @@ export interface ListingFormInitial {
 
 interface Props {
   initial?: ListingFormInitial;
+  /** Valeurs proposées à la création, toutes modifiables (texte d'annonce collé). */
+  suggested?: Partial<ListingFormInitial>;
   submitLabel: string;
   /** Envoie la saisie ; renvoie un message d'erreur à afficher, ou null si tout s'est bien passé. */
   onSubmit: (payload: Record<string, unknown>) => Promise<string | null>;
 }
 
 /**
- * Formulaire d'annonce partagé entre la création (/admin/ajouter-annonce)
- * et la modification (/admin/annonces/[id]). Le géocodage de l'adresse est
- * obligatoire avant l'enregistrement ; en modification, la position actuelle
- * est reprise tant que l'adresse n'est pas changée.
+ * Formulaire d'annonce partagé entre l'ajout (/ajouter, /admin/ajouter-annonce)
+ * et la modification (/mes-annonces/[id], /admin/annonces/[id]). L'adresse est
+ * localisée automatiquement à l'enregistrement si elle ne l'est pas encore ;
+ * en modification, la position actuelle est gardée tant que l'adresse ne change pas.
  */
-export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
+export function ListingForm({ initial, suggested, submitLabel, onSubmit }: Props) {
+  const values: Partial<ListingFormInitial> = initial ?? suggested ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [address, setAddress] = useState(initial?.address ?? "");
-  const [postalCode, setPostalCode] = useState(initial?.postalCode ?? "");
-  const [city, setCity] = useState<string>(initial?.city ?? LYON_METRO_CITIES[0]);
+  const [address, setAddress] = useState(values.address ?? "");
+  const [postalCode, setPostalCode] = useState(values.postalCode ?? "");
+  const [city, setCity] = useState<string>(values.city ?? "");
   const [geocoding, setGeocoding] = useState(false);
   const [geocodeResult, setGeocodeResult] = useState<{
     latitude: number;
@@ -93,10 +96,11 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
   );
   const [geocodeError, setGeocodeError] = useState<string | null>(null);
 
+  /** Localise l'adresse saisie ; renvoie la position, ou null (l'erreur est affichée). */
   async function handleGeocode() {
     if (!address.trim()) {
-      setGeocodeError("Renseigne d'abord l'adresse.");
-      return;
+      setGeocodeError("Renseigne d'abord l'adresse ou le quartier.");
+      return null;
     }
     setGeocoding(true);
     setGeocodeError(null);
@@ -108,9 +112,12 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Adresse introuvable");
       }
-      setGeocodeResult(await res.json());
+      const found = await res.json();
+      setGeocodeResult(found);
+      return found as NonNullable<typeof geocodeResult>;
     } catch (err) {
       setGeocodeError(err instanceof Error ? err.message : "Erreur de géocodage");
+      return null;
     } finally {
       setGeocoding(false);
     }
@@ -118,14 +125,17 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!geocodeResult) {
-      setError("Localise d'abord l'adresse (bouton \"Localiser l'adresse\") avant d'enregistrer.");
-      return;
-    }
+    // Lu avant toute attente : e.currentTarget n'existe plus après un await.
+    const form = new FormData(e.currentTarget);
     setSubmitting(true);
     setError(null);
+    const position = geocodeResult ?? (await handleGeocode());
+    if (!position) {
+      setError("L'adresse n'a pas été trouvée. Corrige-la, ou indique seulement le quartier.");
+      setSubmitting(false);
+      return;
+    }
 
-    const form = new FormData(e.currentTarget);
     const photosRaw = String(form.get("photos") || "");
     const payload = {
       title: String(form.get("title")),
@@ -148,8 +158,8 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
       postalCode,
       city,
       neighborhood: String(form.get("neighborhood") || "") || undefined,
-      latitude: geocodeResult.latitude,
-      longitude: geocodeResult.longitude,
+      latitude: position.latitude,
+      longitude: position.longitude,
       photos: photosRaw.split("\n").map((s) => s.trim()).filter(Boolean),
       contactName: String(form.get("contactName") || "") || undefined,
       contactPhone: String(form.get("contactPhone") || "") || undefined,
@@ -180,99 +190,52 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium sm:col-span-2">
           Titre *
-          <input name="title" required defaultValue={initial?.title} className={INPUT} />
+          <input name="title" required defaultValue={values.title} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium sm:col-span-2">
           Description *
-          <textarea name="description" required rows={4} defaultValue={initial?.description} className={INPUT} />
+          <textarea name="description" required rows={4} defaultValue={values.description} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Type de logement *
-          <select name="propertyType" required defaultValue={initial?.propertyType} className={INPUT}>
+          <select name="propertyType" required defaultValue={values.propertyType} className={INPUT}>
             {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
 
         <label className="text-sm font-medium">
           Source d'origine
-          <select name="originalSource" defaultValue={initial?.source ?? "OTHER"} className={INPUT}>
-            {LISTING_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+          <select name="originalSource" defaultValue={values.source ?? "OTHER"} className={INPUT}>
+            {LISTING_SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
           </select>
         </label>
 
         <label className="text-sm font-medium">
           Loyer total (€/mois) *
-          <input name="totalRentEuros" type="number" required min={1} step="0.01" defaultValue={initial ? initial.totalRent / 100 : undefined} className={INPUT} />
+          <input name="totalRentEuros" type="number" required min={1} step="0.01" defaultValue={values.totalRent !== undefined ? values.totalRent / 100 : undefined} className={INPUT} />
         </label>
 
         <label className="flex items-center gap-2 text-sm font-medium">
-          <input name="chargesIncluded" type="checkbox" defaultChecked={initial?.chargesIncluded} className="h-4 w-4 accent-brand-500" /> Charges comprises
+          <input name="chargesIncluded" type="checkbox" defaultChecked={values.chargesIncluded} className="h-4 w-4 accent-brand-500" /> Charges comprises
         </label>
 
         <label className="text-sm font-medium">
           Surface (m²)
-          <input name="surfaceM2" type="number" min={1} step="0.1" defaultValue={initial?.surfaceM2 ?? undefined} className={INPUT} />
+          <input name="surfaceM2" type="number" min={1} step="0.1" defaultValue={values.surfaceM2 ?? undefined} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Nombre de chambres *
-          <input name="numberOfRooms" type="number" required min={1} max={10} defaultValue={initial?.numberOfRooms ?? 4} className={INPUT} />
-        </label>
-
-        <label className="text-sm font-medium">
-          Salles de bain
-          <input name="numberOfBathrooms" type="number" min={0} defaultValue={initial?.numberOfBathrooms ?? undefined} className={INPUT} />
-        </label>
-
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input name="furnished" type="checkbox" defaultChecked={initial?.furnished ?? false} className="h-4 w-4 accent-brand-500" /> Meublé
-        </label>
-
-        <label className="text-sm font-medium">
-          DPE
-          <select name="dpeRating" defaultValue={initial?.dpeRating ?? ""} className={INPUT}>
-            <option value="">—</option>
-            {["A", "B", "C", "D", "E", "F", "G"].map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
-        </label>
-
-        {[
-          { name: "hasBalcony", label: "Balcon / terrasse", value: initial?.hasBalcony },
-          { name: "hasParking", label: "Parking / garage", value: initial?.hasParking },
-          { name: "petsAllowed", label: "Animaux acceptés", value: initial?.petsAllowed },
-          { name: "hasElevator", label: "Ascenseur", value: initial?.hasElevator }
-        ].map((field) => (
-          <label key={field.name} className="text-sm font-medium">
-            {field.label}
-            <select name={field.name} defaultValue={triStateDefault(field.value)} className={INPUT}>
-              <option value="">— Inconnu</option>
-              <option value="yes">Oui</option>
-              <option value="no">Non</option>
-            </select>
-          </label>
-        ))}
-
-        <label className="text-sm font-medium">
-          Compatibilité avec un colocataire supplémentaire
-          <select name="fourthRoomStatus" defaultValue={initial?.fourthRoomStatus ?? "UNKNOWN"} className={INPUT}>
-            <option value="UNKNOWN">❓ À vérifier</option>
-            <option value="COMPATIBLE">✅ Compatible</option>
-            <option value="NOT_COMPATIBLE">❌ Non compatible</option>
-          </select>
-        </label>
-
-        <label className="text-sm font-medium sm:col-span-2">
-          Note sur le 4e colocataire
-          <input name="fourthRoomNote" defaultValue={initial?.fourthRoomNote ?? undefined} placeholder="Ex: le salon de 18m² peut servir de 4e chambre, propriétaire à confirmer" className={INPUT} />
+          <input name="numberOfRooms" type="number" required min={1} max={10} defaultValue={values.numberOfRooms} className={INPUT} />
         </label>
 
         <div className="sm:col-span-2 rounded-xl2 border border-gray-100 p-4 dark:border-gray-800">
-          <p className="mb-3 text-sm font-semibold">📍 Localisation</p>
+          <p className="mb-3 text-sm font-semibold">Localisation</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium sm:col-span-2">
-              Adresse *
+              Adresse ou quartier *
               <input
                 value={address}
                 onChange={(e) => { setAddress(e.target.value); resetGeocode(); }}
@@ -304,12 +267,12 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
               className={INPUT}
             />
             <datalist id="city-suggestions">
-              {LYON_METRO_CITIES.map((c) => <option key={c} value={c} />)}
+              {BIG_CITIES.map((c) => <option key={c} value={c} />)}
             </datalist>
           </label>
 
           <button type="button" onClick={handleGeocode} disabled={geocoding} className="btn-secondary mt-3 w-full disabled:opacity-60">
-            {geocoding ? "Recherche en cours…" : "📍 Localiser l'adresse"}
+            {geocoding ? "Recherche en cours…" : "Vérifier l'adresse sur la carte"}
           </button>
 
           {geocodeError && <p className="mt-2 text-sm text-red-600">{geocodeError}</p>}
@@ -317,7 +280,7 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
           {geocodeResult && (
             <div className={`mt-3 rounded-lg p-3 text-sm ${geocodeResult.confidence === "high" ? "badge-success" : "badge-warning"}`}>
               <p className="font-medium">
-                {geocodeResult.confidence === "high" ? "✅ Adresse localisée avec précision" : "⚠️ Adresse trouvée, à vérifier"}
+                {geocodeResult.confidence === "high" ? "Adresse localisée avec précision" : "Adresse trouvée, à vérifier"}
               </p>
               <p className="mt-1 text-xs">{geocodeResult.formattedAddress}</p>
               <p className="mt-1 text-xs text-gray-500">
@@ -328,45 +291,100 @@ export function ListingForm({ initial, submitLabel, onSubmit }: Props) {
         </div>
 
         <label className="text-sm font-medium sm:col-span-2">
+          Lien vers l'annonce originale *
+          <input name="sourceUrl" type="url" required defaultValue={values.sourceUrl} placeholder="https://..." className={INPUT} />
+        </label>
+      </div>
+
+      <details open={Boolean(initial)} className="rounded-xl2 border border-brand-200 p-4 dark:border-gray-700">
+        <summary className="min-h-[44px] cursor-pointer content-center font-semibold">Informations facultatives : équipements, photos, contact</summary>
+        <p className="mb-4 mt-2 text-sm text-ink-muted dark:text-gray-400">
+          N'indique le nom, le téléphone ou l'email d'un particulier que s'il est d'accord : le lien d'origine suffit pour le contacter.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="text-sm font-medium">
+          Salles de bain
+          <input name="numberOfBathrooms" type="number" min={0} defaultValue={values.numberOfBathrooms ?? undefined} className={INPUT} />
+        </label>
+
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input name="furnished" type="checkbox" defaultChecked={values.furnished ?? false} className="h-4 w-4 accent-brand-500" /> Meublé
+        </label>
+
+        <label className="text-sm font-medium">
+          DPE
+          <select name="dpeRating" defaultValue={values.dpeRating ?? ""} className={INPUT}>
+            <option value="">—</option>
+            {["A", "B", "C", "D", "E", "F", "G"].map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </label>
+
+        {[
+          { name: "hasBalcony", label: "Balcon / terrasse", value: values.hasBalcony },
+          { name: "hasParking", label: "Parking / garage", value: values.hasParking },
+          { name: "petsAllowed", label: "Animaux acceptés", value: values.petsAllowed },
+          { name: "hasElevator", label: "Ascenseur", value: values.hasElevator }
+        ].map((field) => (
+          <label key={field.name} className="text-sm font-medium">
+            {field.label}
+            <select name={field.name} defaultValue={triStateDefault(field.value)} className={INPUT}>
+              <option value="">— Inconnu</option>
+              <option value="yes">Oui</option>
+              <option value="no">Non</option>
+            </select>
+          </label>
+        ))}
+
+        <label className="text-sm font-medium">
+          Compatibilité avec un colocataire supplémentaire
+          <select name="fourthRoomStatus" defaultValue={values.fourthRoomStatus ?? "UNKNOWN"} className={INPUT}>
+            <option value="UNKNOWN">À vérifier</option>
+            <option value="COMPATIBLE">Compatible</option>
+            <option value="NOT_COMPATIBLE">Non compatible</option>
+          </select>
+        </label>
+
+        <label className="text-sm font-medium sm:col-span-2">
+          Note sur le 4e colocataire
+          <input name="fourthRoomNote" defaultValue={values.fourthRoomNote ?? undefined} placeholder="Ex: le salon de 18m² peut servir de 4e chambre, propriétaire à confirmer" className={INPUT} />
+        </label>
+
+        <label className="text-sm font-medium sm:col-span-2">
           Quartier
-          <input name="neighborhood" defaultValue={initial?.neighborhood ?? undefined} placeholder="Ex : Guillotière" className={INPUT} />
+          <input name="neighborhood" defaultValue={values.neighborhood ?? undefined} placeholder="Ex : Guillotière" className={INPUT} />
         </label>
 
         <label className="text-sm font-medium sm:col-span-2">
           Photos (une URL par ligne)
-          <textarea name="photos" rows={3} defaultValue={initial?.photos.join("\n")} className={INPUT} />
+          <textarea name="photos" rows={3} defaultValue={values.photos?.join("\n")} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Nom du contact
-          <input name="contactName" defaultValue={initial?.contactName ?? undefined} className={INPUT} />
+          <input name="contactName" defaultValue={values.contactName ?? undefined} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Agence (si applicable)
-          <input name="agencyName" defaultValue={initial?.agencyName ?? undefined} className={INPUT} />
+          <input name="agencyName" defaultValue={values.agencyName ?? undefined} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Téléphone
-          <input name="contactPhone" defaultValue={initial?.contactPhone ?? undefined} className={INPUT} />
+          <input name="contactPhone" defaultValue={values.contactPhone ?? undefined} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
           Email
-          <input name="contactEmail" type="email" defaultValue={initial?.contactEmail ?? undefined} className={INPUT} />
+          <input name="contactEmail" type="email" defaultValue={values.contactEmail ?? undefined} className={INPUT} />
         </label>
+        </div>
+      </details>
 
-        <label className="text-sm font-medium sm:col-span-2">
-          Lien vers l'annonce originale *
-          <input name="sourceUrl" type="url" required defaultValue={initial?.sourceUrl} placeholder="https://..." className={INPUT} />
-        </label>
-      </div>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <button type="submit" disabled={submitting || !geocodeResult} className="btn-primary w-full disabled:opacity-60">
-        {submitting ? "Enregistrement…" : !geocodeResult ? "Localise d'abord l'adresse ↑" : submitLabel}
+      <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
+        {submitting ? "Enregistrement…" : submitLabel}
       </button>
     </form>
   );

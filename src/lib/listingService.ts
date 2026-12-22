@@ -8,12 +8,14 @@
  * Les règles elles-mêmes sont dans des modules purs testés :
  * listingPermissions.ts, listingAdmin.ts, listingEvents.ts, listingInput.ts.
  */
+import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
 import { canManageListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
+import { isLikelyDuplicate } from "@/lib/dedupe";
 import { evaluateFreshness } from "@/lib/listingFreshness";
 import { MANUAL_FORM_ID_PREFIX } from "@/lib/ingestionRules";
 import { listingColumnsFromInput, photosChanged, type ListingInput } from "@/lib/listingInput";
@@ -71,7 +73,8 @@ async function computeQuality(data: ListingInput, excludeId?: string) {
     photosCount: data.photos.length,
     descriptionLength: data.description.length,
     hasPhone: Boolean(data.contactPhone),
-    hasEmail: Boolean(data.contactEmail),
+    // Sur une plateforme connue, le contact passe par l'annonce d'origine.
+    hasEmail: Boolean(data.contactEmail) || data.originalSource !== "OTHER",
     requestsUpfrontPaymentKeywords: /virement|paiement.{0,20}avant.{0,20}visite|western union/i.test(data.description)
   });
 
@@ -83,7 +86,7 @@ async function computeQuality(data: ListingInput, excludeId?: string) {
   };
 }
 
-/** Création manuelle par l'équipe : la personne connectée devient propriétaire. */
+/** Création par un membre ou l'équipe : la personne connectée devient propriétaire. */
 export async function createListing(data: ListingInput, actor: ListingActor) {
   const quality = await computeQuality(data);
   const id = await prisma.$transaction(async (tx) => {
@@ -93,7 +96,7 @@ export async function createListing(data: ListingInput, actor: ListingActor) {
         ...quality,
         createdById: actor.userId,
         photos: { create: data.photos.map((url, position) => ({ url, position })) },
-        sourceListingId: `${MANUAL_FORM_ID_PREFIX}${Date.now()}`,
+        sourceListingId: `${MANUAL_FORM_ID_PREFIX}${randomUUID()}`,
         externalPublishedAt: new Date()
       }
     });
@@ -102,6 +105,28 @@ export async function createListing(data: ListingInput, actor: ListingActor) {
     return listing.id;
   });
   return prisma.listing.findUniqueOrThrow({ where: { id } });
+}
+
+/** Annonce déjà en ligne pour le même lien, ou qui décrit très probablement le même logement. */
+export async function findExistingListing(data: ListingInput): Promise<{ id: string; title: string; sameLink: boolean } | null> {
+  const sameLink = await prisma.listing.findFirst({
+    where: { sourceUrl: data.sourceUrl, status: "ACTIVE" },
+    select: { id: true, title: true }
+  });
+  if (sameLink) return { ...sameLink, sameLink: true };
+
+  const nearby = await prisma.listing.findMany({
+    where: { city: { equals: data.city, mode: "insensitive" }, numberOfRooms: data.numberOfRooms, status: "ACTIVE" },
+    select: { id: true, title: true, description: true, latitude: true, longitude: true, totalRent: true, surfaceM2: true, numberOfRooms: true }
+  });
+  const candidate = { ...data, id: "", surfaceM2: data.surfaceM2 ?? null };
+  const twin = nearby.find((l) => isLikelyDuplicate(candidate, { ...l, totalRentEuros: l.totalRent / 100 }));
+  return twin ? { id: twin.id, title: twin.title, sameLink: false } : null;
+}
+
+/** Annonces ajoutées par cette personne depuis 24 heures. */
+export async function countRecentListings(userId: string, now = new Date()): Promise<number> {
+  return prisma.listing.count({ where: { createdById: userId, createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } } });
 }
 
 async function loadForAction(id: string) {

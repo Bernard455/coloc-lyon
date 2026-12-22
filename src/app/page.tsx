@@ -22,7 +22,7 @@ const MapView = dynamic(() => import("@/components/MapView").then((m) => m.MapVi
 const SEARCH_DELAY_MS = 250;
 
 const STEPS = [
-  { title: "1. Cherche", text: "Votre nombre, ta ville, ton budget. Pas besoin de compte." },
+  { title: "1. Trouve", text: "Cherche ici, ou ajoute un logement repéré sur un autre site." },
   { title: "2. Partage", text: "Crée un groupe et mettez vos favoris en commun." },
   { title: "3. Décide", text: "Compare côte à côte, puis contacte le propriétaire." }
 ];
@@ -175,6 +175,7 @@ export default function HomePage() {
                 Un toit pour toute la bande
               </h1>
               <p className="mt-4 min-h-[3.5rem] max-w-[36ch] text-lg">{tagline}</p>
+              <Link href="/ajouter" className="btn-outline mt-5 border-white">Ajouter un logement</Link>
             </div>
             <HouseIllustration people={filters.groupSize} className="mx-auto w-full max-w-md lg:max-w-[520px] lg:flex-1" />
           </div>
@@ -255,6 +256,16 @@ export default function HomePage() {
               </Link>
             </div>
           )}
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl2 bg-ink px-7 py-9 text-white">
+            <div className="min-w-0 flex-1 basis-80">
+              <h2 className="font-display text-3xl font-bold leading-tight tracking-tight">Tu as vu un bon plan ailleurs ?</h2>
+              <p className="mt-2 max-w-[52ch] text-lg">Colle le lien de l'annonce, vérifie les informations, et partage-la à ton groupe et à tout le monde.</p>
+            </div>
+            <Link href="/ajouter" className="btn-accent">Ajouter un logement</Link>
+          </div>
         </section>
 
         <section className="bg-brand-50 text-ink">
