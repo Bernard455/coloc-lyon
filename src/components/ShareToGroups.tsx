@@ -11,7 +11,7 @@ interface GroupOption {
 /** Partage d'un logement dans un de mes groupes, en un clic. */
 export function ShareToGroups({ listingId }: { listingId: string }) {
   const [groups, setGroups] = useState<GroupOption[] | null>(null);
-  const [shared, setShared] = useState<string[]>([]);
+  const [shared, setShared] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,7 +28,8 @@ export function ShareToGroups({ listingId }: { listingId: string }) {
       setError("Le partage n'a pas fonctionné, réessaie.");
       return;
     }
-    setShared((prev) => [...prev, groupId]);
+    const data = await res.json().catch(() => null);
+    setShared((prev) => ({ ...prev, [groupId]: data?.alreadyShared ? "Déjà dans" : "Envoyé dans" }));
   }
 
   if (!groups) return <p className="text-ink-muted dark:text-gray-400">Chargement de tes groupes…</p>;
@@ -43,10 +44,10 @@ export function ShareToGroups({ listingId }: { listingId: string }) {
     <div>
       <div className="flex flex-wrap gap-2">
         {groups.map((g) => {
-          const done = shared.includes(g.id);
+          const done = shared[g.id];
           return (
-            <button key={g.id} type="button" disabled={done} onClick={() => share(g.id)} className={`chip ${done ? "chip-active" : ""}`}>
-              {done ? `Partagé dans ${g.name}` : `Partager dans ${g.name}`}
+            <button key={g.id} type="button" disabled={Boolean(done)} onClick={() => share(g.id)} className={`chip ${done ? "chip-active" : ""}`}>
+              {done ? `${done} ${g.name}` : `Envoyer dans ${g.name}`}
             </button>
           );
         })}

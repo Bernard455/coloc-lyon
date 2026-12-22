@@ -115,6 +115,7 @@ export default function AddListingPage() {
             <div className="rounded-xl2 bg-brand-50 p-7 text-ink">
               <p className="mb-4 text-lg">« {created.title} » est visible par tout le monde. Partage-le à ton groupe :</p>
               <ShareToGroups listingId={created.id} />
+              <p className="mt-5 text-ink-muted">Dans la recherche, il apparaît selon sa ville, son loyer et son nombre de chambres. « Voir tous les logements » affiche aussi les autres.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href={`/listing/${created.id}`} className="btn-outline">Voir l'annonce</Link>

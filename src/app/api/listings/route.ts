@@ -116,7 +116,11 @@ export async function GET(req: NextRequest) {
   // le filtre se fait en base, donc le total affiché est exact.
   const where: Prisma.ListingWhereInput = { ...whereAnyRent, totalRent: maxRent !== undefined ? { lte: maxRent } : undefined };
 
-  const [total, rawListings] = await Promise.all([
+  // Logements des mêmes villes que les autres critères écartent : l'accueil les signale.
+  const whereCities: Prisma.ListingWhereInput = { status: "ACTIVE", city: whereAnyRent.city };
+
+  const [totalInCities, total, rawListings] = await Promise.all([
+    prisma.listing.count({ where: whereCities }),
     prisma.listing.count({ where }),
     prisma.listing.findMany({
       where,
@@ -149,7 +153,7 @@ export async function GET(req: NextRequest) {
     if (cheapest._min.totalRent !== null) cheapestPerPersonEuros = pricePerPersonEuros(cheapest._min.totalRent, groupSize);
   }
 
-  return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros });
+  return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros, otherCount: totalInCities - total });
 }
 
 const confirmSchema = z.object({ confirmDuplicate: z.boolean().optional() });

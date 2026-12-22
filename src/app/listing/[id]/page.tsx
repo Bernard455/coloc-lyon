@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { ScoreBadge } from "@/components/ScoreBadge";
+import { ShareListingButton } from "@/components/ShareListingButton";
 import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
 import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
@@ -192,6 +193,7 @@ export default async function ListingDetailPage({
           </div>
 
           <div className="flex flex-col gap-2">
+            {listing.status === "ACTIVE" && <ShareListingButton listingId={listing.id} title={listing.title} className="btn-accent text-base" />}
             {listing.contactPhone && (
               <a href={`tel:${listing.contactPhone}`} className="btn-primary">📞 Contacter — {listing.contactPhone}</a>
             )}

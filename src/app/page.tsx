@@ -14,7 +14,7 @@ import { Toast, type ToastState } from "@/components/Toast";
 import { ALL_FRANCE, expandSelection, toggleOption, type CitySelection } from "@/lib/citySearch";
 import { compareListings } from "@/lib/groupRent";
 import { parseSearchQuery, mergeIntentIntoFilters } from "@/lib/nlpSearch";
-import { DEFAULT_FILTERS, defaultRoomsForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
+import { ALL_ROOM_COUNTS, DEFAULT_FILTERS, defaultRoomsForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
 
 // La carte utilise `window` (Leaflet) → chargement client uniquement
 const MapView = dynamic(() => import("@/components/MapView").then((m) => m.MapView), { ssr: false });
@@ -31,6 +31,7 @@ interface SearchResult {
   listings: ListingDTO[];
   total: number;
   cheapestPerPersonEuros: number | null;
+  otherCount: number;
 }
 
 export default function HomePage() {
@@ -45,20 +46,21 @@ export default function HomePage() {
   const [view, setView] = useState<"list" | "map">("list");
   const [showFilters, setShowFilters] = useState(false);
   const [tagline, setTagline] = useState("");
+  const [showAll, setShowAll] = useState(false); // ignore tout sauf les villes
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams();
     params.set("cities", expandSelection(selection).join(","));
     params.set("groupSize", String(filters.groupSize));
-    if (budget) params.set("maxPricePerPersonEuros", budget);
-    params.set("numberOfRooms", filters.numberOfRooms.join(","));
-    params.set("propertyTypes", filters.propertyTypes.join(","));
+    if (budget && !showAll) params.set("maxPricePerPersonEuros", budget);
+    params.set("numberOfRooms", (showAll ? ALL_ROOM_COUNTS : filters.numberOfRooms).join(","));
+    if (!showAll) params.set("propertyTypes", filters.propertyTypes.join(","));
     params.set("sort", filters.sort);
     params.set("page", String(filters.page));
     params.set("pageSize", String(filters.pageSize));
-    if (filters.onlyFourCompatible) params.set("onlyFourCompatible", "true");
-    if (filters.amenities && filters.amenities.length > 0) params.set("amenities", filters.amenities.join(","));
+    if (!showAll && filters.onlyFourCompatible) params.set("onlyFourCompatible", "true");
+    if (!showAll && filters.amenities && filters.amenities.length > 0) params.set("amenities", filters.amenities.join(","));
 
     // Petit délai pendant la saisie ; une réponse dépassée est annulée.
     const controller = new AbortController();
@@ -82,7 +84,7 @@ export default function HomePage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [filters, selection, budget]);
+  }, [filters, selection, budget, showAll]);
 
   useEffect(() => {
     fetch("/api/site-content")
@@ -103,13 +105,21 @@ export default function HomePage() {
       .catch(() => {});
   }, [status]);
 
-  const changeGroupSize = (n: number) =>
-    setFilters((prev) => ({ ...prev, groupSize: n, numberOfRooms: defaultRoomsForGroupSize(n), page: 1 }));
+  // Changer un critère revient à la recherche précise.
+  const applyFilters = (next: SearchFilters) => {
+    setShowAll(false);
+    setFilters({ ...next, page: 1 });
+  };
+  const applyBudget = (value: string) => {
+    setShowAll(false);
+    setBudget(value);
+  };
+  const changeGroupSize = (n: number) => applyFilters({ ...filters, groupSize: n, numberOfRooms: defaultRoomsForGroupSize(n) });
 
   const handleNaturalSearch = (query: string) => {
     const intent = parseSearchQuery(query);
     const next = mergeIntentIntoFilters({ ...filters, query, page: 1 }, intent);
-    setFilters(next);
+    applyFilters(next);
     if (intent.cityHint) setSelection(toggleOption(ALL_FRANCE, intent.cityHint));
     if (intent.maxPricePerPersonEuros) setBudget(String(intent.maxPricePerPersonEuros));
     else if (intent.maxTotalRentEuros) setBudget(String(Math.floor(intent.maxTotalRentEuros / next.groupSize)));
@@ -153,7 +163,7 @@ export default function HomePage() {
     : !result
       ? "Recherche en cours"
       : result.total > 0
-        ? `${result.total} logement${result.total > 1 ? "s" : ""} pour ${filters.groupSize}`
+        ? `${result.total} logement${result.total > 1 ? "s" : ""}${showAll ? " en tout" : ` pour ${filters.groupSize}`}`
         : cheapest !== null
           ? "Rien à ce prix"
           : "Pas encore de logement ici";
@@ -162,6 +172,7 @@ export default function HomePage() {
     : cheapest !== null
       ? `Le moins cher est à ${cheapest.toLocaleString("fr-FR")} € chacun. Augmente un peu ton loyer maximum.`
       : "Essaie une autre ville, un autre nombre de colocataires ou moins de filtres.";
+  const others = failed || !result ? 0 : result.otherCount;
   const comparison = compared.length === 2 ? compareListings(compared[0], compared[1]) : null;
 
   return (
@@ -187,7 +198,7 @@ export default function HomePage() {
           selection={selection}
           onSelection={setSelection}
           budget={budget}
-          onBudget={setBudget}
+          onBudget={applyBudget}
           onSubmit={() => document.getElementById("resultats")?.scrollIntoView({ behavior: "smooth" })}
         />
 
@@ -212,7 +223,7 @@ export default function HomePage() {
           {showFilters && (
             <div id="filtres" className="mb-8 animate-rise space-y-4">
               <SearchBar onSearch={handleNaturalSearch} initialValue={filters.query} />
-              <Filters filters={filters} onChange={(f) => setFilters({ ...f, page: 1 })} />
+              <Filters filters={filters} onChange={applyFilters} />
             </div>
           )}
 
@@ -231,6 +242,7 @@ export default function HomePage() {
                   isFavorite={favorites.has(listing.id)}
                   onToggleCompare={() => toggleCompare(listing)}
                   isCompared={compared.some((l) => l.id === listing.id)}
+                  canShare
                 />
               ))}
             </div>
@@ -239,6 +251,19 @@ export default function HomePage() {
           {!failed && view === "map" && (
             <div className="relative z-0 h-[70vh]">
               <MapView listings={listings} />
+            </div>
+          )}
+
+          {(showAll || others > 0) && (
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl2 border-2 border-brand-200 px-7 py-5 dark:border-gray-700">
+              <p className="min-w-0 flex-1 basis-72 text-lg">
+                {showAll
+                  ? "Tu vois tous les logements de ces villes, même trop petits ou trop chers pour vous."
+                  : `${others} autre${others > 1 ? "s" : ""} logement${others > 1 ? "s" : ""} ne correspond${others > 1 ? "ent" : ""} pas à vos critères (chambres, loyer ou type).`}
+              </p>
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="btn-outline">
+                {showAll ? "Revenir à notre recherche" : "Voir tous les logements"}
+              </button>
             </div>
           )}
 

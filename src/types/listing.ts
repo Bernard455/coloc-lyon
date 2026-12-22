@@ -134,6 +134,9 @@ export const DEFAULT_FILTERS: SearchFilters = {
 
 export { defaultRoomsForGroupSize };
 
+/** Toutes les tailles acceptées par le formulaire d'ajout. */
+export const ALL_ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => i + 1);
+
 // Ordre de priorité utilisé pour le tri secondaire (après le critère de tri choisi)
 export const PROPERTY_TYPE_PRIORITY: Record<PropertyType, number> = {
   HOUSE: 0,

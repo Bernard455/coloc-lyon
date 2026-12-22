@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ScoreBadge } from "./ScoreBadge";
+import { ShareListingButton } from "./ShareListingButton";
 import type { ListingDTO } from "@/types/listing";
 import { getPresentAmenities } from "@/lib/amenities";
 import { roomVerdict } from "@/lib/groupRent";
@@ -22,7 +23,8 @@ export function ListingCard({
   isFavorite = false,
   groupSize,
   onToggleCompare,
-  isCompared = false
+  isCompared = false,
+  canShare = false
 }: {
   listing: ListingDTO;
   onToggleFavorite?: (id: string) => void;
@@ -30,6 +32,7 @@ export function ListingCard({
   groupSize?: number;
   onToggleCompare?: (id: string) => void;
   isCompared?: boolean;
+  canShare?: boolean;
 }) {
   const href = groupSize ? `/listing/${listing.id}?colocs=${groupSize}` : `/listing/${listing.id}`;
   const facts = [
@@ -126,6 +129,13 @@ export function ListingCard({
           >
             {isCompared ? "Choisi" : "Comparer"}
           </button>
+        )}
+        {canShare && (
+          <ShareListingButton
+            listingId={listing.id}
+            title={listing.title}
+            className="mt-2 min-h-[48px] rounded-2xl bg-brand-50 font-bold text-ink transition hover:bg-brand-200"
+          />
         )}
       </div>
     </article>
