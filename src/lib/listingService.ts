@@ -215,7 +215,13 @@ export async function deleteListingPermanently(
   if (denied) return denied;
 
   await prisma.$transaction([
-    eventCreate(listing, "DELETED", actor, reason, { from: listing.status, sourceUrl: listing.sourceUrl }),
+    eventCreate(listing, "DELETED", actor, reason, {
+      from: listing.status,
+      // Identité dans la source : empêche la synchronisation de recréer l'annonce.
+      source: listing.source,
+      sourceListingId: listing.sourceListingId,
+      sourceUrl: listing.sourceUrl
+    }),
     prisma.listing.delete({ where: { id } })
   ]);
   return { ok: true, value: { id } };

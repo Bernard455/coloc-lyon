@@ -64,3 +64,24 @@ export function mergeSyncedContent(current: SyncedContent, incoming: SyncedConte
     photos: edited.has("photos") || edited.has("mainPhotoUrl") ? current.photos : incoming.photos
   };
 }
+
+export interface SourceIdentity {
+  source: string;
+  sourceListingId: string;
+  sourceUrl: string;
+}
+
+/**
+ * Vrai si l'équipe a supprimé définitivement cette annonce (métadonnées des
+ * événements DELETED) : la synchronisation ne doit pas la recréer. Les
+ * suppressions antérieures à cette règle n'ont enregistré que l'adresse.
+ */
+export function wasDeletedByTeam(item: SourceIdentity, deletions: readonly { metadata: unknown }[]): boolean {
+  return deletions.some(({ metadata }) => {
+    if (!metadata || typeof metadata !== "object") return false;
+    const d = metadata as Partial<Record<keyof SourceIdentity, unknown>>;
+    const sameUrl = d.sourceUrl === item.sourceUrl;
+    if (d.sourceListingId === undefined) return sameUrl;
+    return d.sourceListingId === item.sourceListingId && (d.source === item.source || sameUrl);
+  });
+}

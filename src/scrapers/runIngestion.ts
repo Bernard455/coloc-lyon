@@ -16,7 +16,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { editedFields, listingsToExpire, mergeSyncedContent, statusAfterSync } from "@/lib/ingestionRules";
+import { editedFields, listingsToExpire, mergeSyncedContent, statusAfterSync, wasDeletedByTeam } from "@/lib/ingestionRules";
 import { buildListingEvent, type ListingEventType } from "@/lib/listingEvents";
 import { TO_VERIFY_AFTER_DAYS } from "@/lib/listingFreshness";
 import { manualAdapter } from "./adapters/manual";
@@ -85,6 +85,11 @@ export async function runIngestion(): Promise<IngestionSummary> {
       const raw = await adapter.fetchListings({ cities });
       console.log(`[ingest] ${adapter.source} — ${raw.length} annonces récupérées`);
 
+      const deletions = await prisma.listingEvent.findMany({
+        where: { type: "DELETED", actorKind: { not: "SYSTEM" } },
+        select: { metadata: true }
+      });
+
       const seenIds: string[] = [];
       let created = 0;
 
@@ -93,6 +98,8 @@ export async function runIngestion(): Promise<IngestionSummary> {
 
         const found = await findExisting(item.source, item.sourceListingId);
         const existing = found?.listing ?? null;
+        // Supprimée définitivement par l'équipe : ne pas la recréer.
+        if (!existing && wasDeletedByTeam(item, deletions)) continue;
         const incoming = {
           title: item.title,
           description: item.description,

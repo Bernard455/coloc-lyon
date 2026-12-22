@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-22 : tsc propre, **141 tests / 18 fichiers** verts.
+- État de référence au 2026-12-22 : tsc propre, **144 tests / 18 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
