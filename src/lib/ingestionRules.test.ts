@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { listingsToExpire, statusAfterSync } from "./ingestionRules";
+import { editedFields, listingsToExpire, mergeSyncedContent, statusAfterSync } from "./ingestionRules";
 
 describe("statusAfterSync", () => {
   it("ne remet jamais en ligne une annonce retirée par l'équipe", () => {
@@ -28,5 +28,33 @@ describe("listingsToExpire", () => {
 
   it("ne fait rien expirer si la source n'a rien renvoyé", () => {
     expect(listingsToExpire(active, [], new Set())).toEqual([]);
+  });
+});
+
+describe("editedFields", () => {
+  it("réunit les champs de tous les événements et ignore les métadonnées inattendues", () => {
+    const events = [{ metadata: { fields: ["title"] } }, { metadata: { fields: ["totalRent", 3] } }, { metadata: null }, { metadata: { fields: "x" } }];
+    expect([...editedFields(events)].sort()).toEqual(["title", "totalRent"]);
+  });
+});
+
+describe("mergeSyncedContent", () => {
+  const current = { title: "Titre équipe", description: "D équipe", totalRent: 100000, photos: ["equipe.jpg"] };
+  const incoming = { title: "Titre source", description: "D source", totalRent: 120000, photos: ["source.jpg"] };
+
+  it("prend le contenu de la source si personne n'a modifié l'annonce", () => {
+    expect(mergeSyncedContent(current, incoming, new Set())).toEqual(incoming);
+  });
+
+  it("conserve seulement les champs modifiés par l'équipe", () => {
+    expect(mergeSyncedContent(current, incoming, new Set(["title", "photos"]))).toEqual({
+      ...incoming,
+      title: "Titre équipe",
+      photos: ["equipe.jpg"]
+    });
+    expect(mergeSyncedContent(current, incoming, new Set(["mainPhotoUrl", "description", "totalRent"]))).toEqual({
+      ...current,
+      title: "Titre source"
+    });
   });
 });

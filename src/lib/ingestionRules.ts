@@ -1,6 +1,6 @@
 /**
  * Règles de la synchronisation (logique pure) : ce qu'elle a le droit de
- * faire au statut d'une annonce. Une décision de l'équipe (masquée,
+ * faire au statut et au contenu d'une annonce. Une décision de l'équipe (masquée,
  * archivée, louée, suspecte, en attente) n'est jamais annulée par une source.
  */
 import type { ListingVisibilityStatus } from "@/lib/listingPermissions";
@@ -34,4 +34,33 @@ export function listingsToExpire<L extends ExpiryCandidate>(
   return active.filter(
     (l) => !seen.has(l.sourceListingId) && !l.sourceListingId.startsWith(MANUAL_FORM_ID_PREFIX) && !confirmedByStaff.has(l.id)
   );
+}
+
+/** Contenu que la synchronisation met à jour sur une annonce existante. */
+export interface SyncedContent {
+  title: string;
+  description: string;
+  /** En centimes. */
+  totalRent: number;
+  photos: string[];
+}
+
+/** Champs modifiés par une personne, d'après les événements UPDATED de l'annonce. */
+export function editedFields(events: readonly { metadata: unknown }[]): Set<string> {
+  const fields = new Set<string>();
+  for (const { metadata } of events) {
+    const list = metadata && typeof metadata === "object" ? (metadata as { fields?: unknown }).fields : null;
+    if (Array.isArray(list)) for (const f of list) if (typeof f === "string") fields.add(f);
+  }
+  return fields;
+}
+
+/** Contenu à enregistrer : celui de la source, sauf pour les champs modifiés par une personne. */
+export function mergeSyncedContent(current: SyncedContent, incoming: SyncedContent, edited: ReadonlySet<string>): SyncedContent {
+  return {
+    title: edited.has("title") ? current.title : incoming.title,
+    description: edited.has("description") ? current.description : incoming.description,
+    totalRent: edited.has("totalRent") ? current.totalRent : incoming.totalRent,
+    photos: edited.has("photos") || edited.has("mainPhotoUrl") ? current.photos : incoming.photos
+  };
 }

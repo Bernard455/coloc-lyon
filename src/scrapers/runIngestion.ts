@@ -16,14 +16,14 @@
 
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { listingsToExpire, statusAfterSync } from "@/lib/ingestionRules";
+import { editedFields, listingsToExpire, mergeSyncedContent, statusAfterSync } from "@/lib/ingestionRules";
 import { buildListingEvent, type ListingEventType } from "@/lib/listingEvents";
 import { TO_VERIFY_AFTER_DAYS } from "@/lib/listingFreshness";
 import { manualAdapter } from "./adapters/manual";
 import { jinkaAdapter } from "./adapters/jinka.example";
 import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
 import { clusterDuplicates, type DedupeCandidate } from "@/lib/dedupe";
-import type { SourceAdapter } from "./types";
+import type { RawListing, SourceAdapter } from "./types";
 
 const ADAPTERS: SourceAdapter[] = [manualAdapter, jinkaAdapter];
 
@@ -31,6 +31,25 @@ const ADAPTERS: SourceAdapter[] = [manualAdapter, jinkaAdapter];
 function syncEvent(listing: { id: string; title: string }, type: ListingEventType, from: string, to: string, source: string) {
   const event = buildListingEvent({ listing, type, actor: null, metadata: { from, to, source } });
   return { ...event, metadata: event.metadata as Prisma.InputJsonValue };
+}
+
+/**
+ * Annonce déjà en base pour cet élément de la source, avec les champs
+ * modifiés par une personne. Si l'équipe a corrigé la source elle-même,
+ * l'annonce est retrouvée par son identifiant pour ne pas créer de doublon.
+ */
+async function findExisting(source: RawListing["source"], sourceListingId: string) {
+  const rows = await prisma.listing.findMany({
+    where: { sourceListingId },
+    include: { photos: { orderBy: { position: "asc" } } }
+  });
+  if (rows.length === 0) return null;
+  const events = await prisma.listingEvent.findMany({
+    where: { listingId: { in: rows.map((l) => l.id) }, type: "UPDATED", actorKind: { not: "SYSTEM" } },
+    select: { listingId: true, metadata: true }
+  });
+  const withEdits = rows.map((listing) => ({ listing, edited: editedFields(events.filter((e) => e.listingId === listing.id)) }));
+  return withEdits.find((r) => r.listing.source === source) ?? withEdits.find((r) => r.edited.has("source")) ?? null;
 }
 
 export interface IngestionSummary {
@@ -72,9 +91,24 @@ export async function runIngestion(): Promise<IngestionSummary> {
       for (const item of raw) {
         seenIds.push(item.sourceListingId);
 
+        const found = await findExisting(item.source, item.sourceListingId);
+        const existing = found?.listing ?? null;
+        const incoming = {
+          title: item.title,
+          description: item.description,
+          totalRent: Math.round(item.totalRentEuros * 100),
+          photos: item.photos
+        };
+        const content = found
+          ? mergeSyncedContent({ ...found.listing, photos: found.listing.photos.map((p) => p.url) }, incoming, found.edited)
+          : incoming;
+        // Le score porte sur ce qui sera affiché : la synchronisation ne met à
+        // jour que « content », le reste vient de l'annonce déjà en base.
+        const facts = existing ?? item;
+
         // Médiane du marché local pour ce nb de chambres (utilisée par le scoring)
         const comparable = await prisma.listing.findMany({
-          where: { city: item.city, numberOfRooms: item.numberOfRooms, status: "ACTIVE" },
+          where: { city: facts.city, numberOfRooms: facts.numberOfRooms, status: "ACTIVE" },
           select: { totalRent: true }
         });
         const median = comparable.length
@@ -82,38 +116,38 @@ export async function runIngestion(): Promise<IngestionSummary> {
           : null;
 
         const scoreBreakdown = computeQualityScore({
-          totalRentEuros: item.totalRentEuros,
-          surfaceM2: item.surfaceM2 ?? null,
-          numberOfRooms: item.numberOfRooms,
-          propertyType: item.propertyType,
-          dpeRating: item.dpeRating ?? null,
+          totalRentEuros: content.totalRent / 100,
+          surfaceM2: facts.surfaceM2 ?? null,
+          numberOfRooms: facts.numberOfRooms,
+          propertyType: facts.propertyType,
+          dpeRating: facts.dpeRating ?? null,
           distanceMetroM: null,
           distanceTramM: null,
-          neighborhood: item.neighborhood ?? null,
-          furnished: item.furnished ?? null,
-          photosCount: item.photos.length,
-          descriptionLength: item.description.length,
+          neighborhood: facts.neighborhood ?? null,
+          furnished: facts.furnished ?? null,
+          photosCount: content.photos.length,
+          descriptionLength: content.description.length,
           marketMedianRentEuros: median
         });
 
         const suspicion = detectSuspicious({
-          totalRentEuros: item.totalRentEuros,
+          totalRentEuros: content.totalRent / 100,
           marketMedianRentEuros: median,
-          photosCount: item.photos.length,
-          descriptionLength: item.description.length,
-          hasPhone: Boolean(item.contactPhone),
-          hasEmail: Boolean(item.contactEmail),
-          requestsUpfrontPaymentKeywords: /virement|paiement.{0,20}avant.{0,20}visite|western union/i.test(item.description)
+          photosCount: content.photos.length,
+          descriptionLength: content.description.length,
+          hasPhone: Boolean(facts.contactPhone),
+          hasEmail: Boolean(facts.contactEmail),
+          requestsUpfrontPaymentKeywords: /virement|paiement.{0,20}avant.{0,20}visite|western union/i.test(content.description)
         });
 
-        const key = { source_sourceListingId: { source: item.source, sourceListingId: item.sourceListingId } };
-        const existing = await prisma.listing.findUnique({ where: key, select: { id: true, title: true, status: true, freshness: true } });
         const nextStatus = existing ? statusAfterSync(existing.status) : "ACTIVE";
         const cameBack = existing !== null && nextStatus !== existing.status;
         const verifiedAt = adapter.confirmsAvailability ? new Date() : undefined;
 
         const upsert = prisma.listing.upsert({
-          where: key,
+          where: existing
+            ? { id: existing.id }
+            : { source_sourceListingId: { source: item.source, sourceListingId: item.sourceListingId } },
           create: {
             title: item.title,
             description: item.description,
@@ -154,11 +188,12 @@ export async function runIngestion(): Promise<IngestionSummary> {
             fourthRoomStatus: item.numberOfRooms >= 4 ? "COMPATIBLE" : "UNKNOWN"
           },
           update: {
-            title: item.title,
-            description: item.description,
-            totalRent: Math.round(item.totalRentEuros * 100),
-            mainPhotoUrl: item.photos[0],
-            photos: { deleteMany: {}, create: item.photos.map((url, position) => ({ url, position })) },
+            // Champs modifiés par l'équipe conservés (voir mergeSyncedContent).
+            title: content.title,
+            description: content.description,
+            totalRent: content.totalRent,
+            mainPhotoUrl: content.photos[0] ?? null,
+            photos: { deleteMany: {}, create: content.photos.map((url, position) => ({ url, position })) },
             qualityScore: scoreBreakdown.total,
             scoreBreakdown: scoreBreakdown as any,
             isSuspicious: suspicion.isSuspicious,
