@@ -98,6 +98,11 @@ describe("texte de l'annonce", () => {
     for (const key of ["surfaceM2", "numberOfRooms", "totalRentEuros", "postalCode"] as const) expect(p[key]).toBeUndefined();
   });
 
+  it("ne confond pas les chambres avec le nombre de la ligne suivante", () => {
+    expect(parseListingText("", "4 chambres\n2 salles de bain\n1 rue Alsace Lorraine")).toMatchObject({ numberOfRooms: 4, numberOfBathrooms: 2 });
+    expect(parseListingText("", "Chambres : 3").numberOfRooms).toBe(3);
+  });
+
   it("ne devine pas les chambres d'un T4 ni un total de salles d'eau", () => {
     const p = parseListingText("", "Appartement T4 vide de 80m2, 1 salle de bain et 1 salle d'eau");
     expect(p.numberOfRooms).toBeUndefined();

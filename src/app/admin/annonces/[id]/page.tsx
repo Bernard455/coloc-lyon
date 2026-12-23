@@ -174,7 +174,7 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
         <section>
           <h2 className="mb-3 font-semibold">Modifier l'annonce</h2>
           {permissions.edit.allowed ? (
-            <ListingForm key={formKey} initial={initial} submitLabel="Enregistrer les modifications" onSubmit={save} />
+            <ListingForm key={formKey} initial={initial} allowPhotoLinks submitLabel="Enregistrer les modifications" onSubmit={save} />
           ) : (
             <p className="text-sm text-gray-500">{permissions.edit.reason}</p>
           )}

@@ -5,6 +5,8 @@ import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { ADMIN_PAGE_SIZE, parseAdminListingQuery } from "@/lib/listingAdmin";
 import { LISTING_SOURCES, listingInputSchema } from "@/lib/listingInput";
 import { createListing } from "@/lib/listingService";
+import { newPhotosSchema } from "@/lib/listingPhotos";
+import { saveWithPhotos } from "@/lib/photoStorage";
 
 export const dynamic = "force-dynamic";
 
@@ -79,12 +81,20 @@ export async function POST(req: NextRequest) {
   if (!(await isCurrentUserStaff())) {
     return NextResponse.json({ error: "Accès réservé à l'équipe" }, { status: 403 });
   }
-  const parsed = listingInputSchema.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const parsed = listingInputSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
   }
 
+  const uploaded = newPhotosSchema.safeParse(body);
+  if (!uploaded.success) return NextResponse.json({ error: "Une des photos n'est pas valide." }, { status: 400 });
+
   const actor = await getCurrentActor();
-  const listing = await createListing(parsed.data, actor);
-  return NextResponse.json({ listing }, { status: 201 });
+  const saved = await saveWithPhotos({ kept: parsed.data.photos, added: uploaded.data.newPhotos }, async (photos) => ({
+    ok: true,
+    value: await createListing({ ...parsed.data, photos }, actor)
+  }));
+  if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
+  return NextResponse.json({ listing: saved.value }, { status: 201 });
 }

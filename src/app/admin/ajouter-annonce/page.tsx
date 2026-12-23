@@ -16,6 +16,8 @@ export default function AddListingPage() {
   async function create(payload: Record<string, unknown>): Promise<string | null> {
     const res = await fetch("/api/admin/listings", { method: "POST", body: JSON.stringify(payload) });
     if (!res.ok) {
+      const message = (await res.json().catch(() => null))?.error;
+      if (message && res.status !== 400) return message;
       return "Impossible d'enregistrer l'annonce. Vérifie que tous les champs obligatoires sont remplis correctement.";
     }
     const data = await res.json();
@@ -33,7 +35,7 @@ export default function AddListingPage() {
         Cet outil ne republie pas automatiquement du contenu tiers — il sert à centraliser manuellement ce que tu as toi-même trouvé.
       </p>
 
-      <ListingForm submitLabel="Ajouter l'annonce" onSubmit={create} />
+      <ListingForm allowPhotoLinks submitLabel="Ajouter l'annonce" onSubmit={create} />
     </main>
     </AdminGuard>
   );

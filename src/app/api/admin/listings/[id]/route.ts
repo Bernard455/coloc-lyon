@@ -6,6 +6,9 @@ import { canManageListing } from "@/lib/listingPermissions";
 import { actionReasonSchema, listingInputSchema } from "@/lib/listingInput";
 import { deleteListingPermanently, updateListing } from "@/lib/listingService";
 
+import { newPhotosSchema } from "@/lib/listingPhotos";
+import { saveWithPhotos } from "@/lib/photoStorage";
+
 export const dynamic = "force-dynamic";
 
 const forbidden = () => NextResponse.json({ error: "Accès réservé à l'équipe" }, { status: 403 });
@@ -45,12 +48,21 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 /** PATCH /api/admin/listings/[id] — modification complète (même format que la création). */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   if (!(await isCurrentUserStaff())) return forbidden();
-  const parsed = listingInputSchema.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  const parsed = listingInputSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const result = await updateListing(params.id, parsed.data, await getCurrentActor());
+  const uploaded = newPhotosSchema.safeParse(body);
+  if (!uploaded.success) return NextResponse.json({ error: "Une des photos n'est pas valide." }, { status: 400 });
+
+  const actor = await getCurrentActor();
+  const before = await prisma.photo.findMany({ where: { listingId: params.id }, orderBy: { position: "asc" }, select: { url: true } });
+  const result = await saveWithPhotos(
+    { kept: parsed.data.photos, added: uploaded.data.newPhotos, before: before.map((p) => p.url) },
+    (photos) => updateListing(params.id, { ...parsed.data, photos }, actor)
+  );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(result.value);
 }

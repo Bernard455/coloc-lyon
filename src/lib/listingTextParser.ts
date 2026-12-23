@@ -173,7 +173,7 @@ function findPropertyType(text: string): PropertyType | undefined {
 function findRooms(text: string): number | undefined {
   const counts = [
     ...Array.from(text.matchAll(/(?<![\d,.])(\d{1,2})\s*(?:grandes?\s+|belles?\s+|vraies?\s+)?chambres?(?![a-z])/gi)),
-    ...Array.from(text.matchAll(/(?:nombre de chambres|chambres)\s*:?\s*(\d{1,2})(?!\s*(?:m²|m2|[\d,.]))/gi))
+    ...Array.from(text.matchAll(/(?:nombre de chambres\s*:?|chambres[ \t]*:)\s*(\d{1,2})(?!\s*(?:m²|m2|[\d,.]))/gi))
   ].map((m) => Number(m[1]));
   const value = onlyValue(counts);
   return value !== undefined && value >= 1 && value <= 10 ? value : undefined;

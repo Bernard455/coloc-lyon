@@ -9,6 +9,8 @@ import { getCurrentActor } from "@/lib/adminAuth";
 import { listingInputSchema } from "@/lib/listingInput";
 import { addListingDecision } from "@/lib/memberListings";
 import { countRecentListings, createListing, findExistingListing } from "@/lib/listingService";
+import { newPhotosSchema } from "@/lib/listingPhotos";
+import { saveWithPhotos } from "@/lib/photoStorage";
 import { maxTotalRentCents, parsePeople, parsePositiveNumber, pricePerPersonEuros } from "@/lib/groupRent";
 
 export const dynamic = "force-dynamic";
@@ -173,6 +175,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Certaines informations sont invalides", details: parsed.error.flatten() }, { status: 400 });
   }
 
+  const uploaded = newPhotosSchema.safeParse(body);
+  if (!uploaded.success) return NextResponse.json({ error: "Une des photos n'est pas valide." }, { status: 400 });
+
   const decision = addListingDecision(actor, await countRecentListings(actor.userId));
   if (!decision.allowed) return NextResponse.json({ error: decision.reason }, { status: 429 });
 
@@ -183,6 +188,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Ce logement semble déjà être sur le site", existing }, { status: 409 });
   }
 
-  const listing = await createListing(data, actor);
+  // Un membre envoie ses photos : pas d'adresse d'image prise sur un autre site.
+  const saved = await saveWithPhotos({ kept: [], added: uploaded.data.newPhotos }, async (photos) => ({
+    ok: true,
+    value: await createListing({ ...data, photos }, actor)
+  }));
+  if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
+  const listing = saved.value;
   return NextResponse.json({ listing: { id: listing.id, title: listing.title } }, { status: 201 });
 }

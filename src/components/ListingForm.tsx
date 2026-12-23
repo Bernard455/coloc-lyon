@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { PhotoPicker, type PhotoSelection } from "@/components/PhotoPicker";
+import { photoCountError } from "@/lib/listingPhotos";
 import { BIG_CITIES } from "@/lib/citySearch";
 import { LISTING_SOURCES, SOURCE_LABELS } from "@/lib/listingInput";
 
@@ -67,6 +69,8 @@ interface Props {
   submitLabel: string;
   /** Le lien d'origine n'est plus modifiable (annonce déjà publiée par un membre). */
   lockSourceUrl?: boolean;
+  /** Équipe : photos ajoutables aussi par adresse web. */
+  allowPhotoLinks?: boolean;
   /** Envoie la saisie ; renvoie un message d'erreur à afficher, ou null si tout s'est bien passé. */
   onSubmit: (payload: Record<string, unknown>) => Promise<string | null>;
 }
@@ -77,10 +81,11 @@ interface Props {
  * localisée automatiquement à l'enregistrement si elle ne l'est pas encore ;
  * en modification, la position actuelle est gardée tant que l'adresse ne change pas.
  */
-export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = false, onSubmit }: Props) {
+export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = false, allowPhotoLinks = false, onSubmit }: Props) {
   const values: Partial<ListingFormInitial> = initial ?? suggested ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<PhotoSelection>({ kept: initial?.photos ?? [], added: [] });
 
   const [address, setAddress] = useState(values.address ?? "");
   const [postalCode, setPostalCode] = useState(values.postalCode ?? "");
@@ -129,6 +134,11 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
     e.preventDefault();
     // Lu avant toute attente : e.currentTarget n'existe plus après un await.
     const form = new FormData(e.currentTarget);
+    const photoError = photoCountError(photos.kept.length + photos.added.length, initial ? initial.photos.length : null);
+    if (photoError) {
+      setError(photoError);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     const position = geocodeResult ?? (await handleGeocode());
@@ -138,7 +148,6 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
       return;
     }
 
-    const photosRaw = String(form.get("photos") || "");
     const payload = {
       title: String(form.get("title")),
       description: String(form.get("description")),
@@ -162,7 +171,8 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
       neighborhood: String(form.get("neighborhood") || "") || undefined,
       latitude: position.latitude,
       longitude: position.longitude,
-      photos: photosRaw.split("\n").map((s) => s.trim()).filter(Boolean),
+      photos: photos.kept,
+      newPhotos: photos.added,
       contactName: String(form.get("contactName") || "") || undefined,
       contactPhone: String(form.get("contactPhone") || "") || undefined,
       contactEmail: String(form.get("contactEmail") || "") || undefined,
@@ -304,8 +314,10 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
         </label>
       </div>
 
+      <PhotoPicker value={photos} onChange={setPhotos} allowLinks={allowPhotoLinks} />
+
       <details open={Boolean(initial)} className="rounded-xl2 border border-brand-200 p-4 dark:border-gray-700">
-        <summary className="min-h-[44px] cursor-pointer content-center font-semibold">Informations facultatives : équipements, photos, contact</summary>
+        <summary className="min-h-[44px] cursor-pointer content-center font-semibold">Informations facultatives : équipements, contact</summary>
         <p className="mb-4 mt-2 text-sm text-ink-muted dark:text-gray-400">
           N'indique le nom, le téléphone ou l'email d'un particulier que s'il est d'accord : le lien d'origine suffit pour le contacter.
         </p>
@@ -365,11 +377,6 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
         <label className="text-sm font-medium sm:col-span-2">
           Quartier
           <input name="neighborhood" defaultValue={values.neighborhood ?? undefined} placeholder="Ex : Guillotière" className={INPUT} />
-        </label>
-
-        <label className="text-sm font-medium sm:col-span-2">
-          Photos (une URL par ligne)
-          <textarea name="photos" rows={3} defaultValue={values.photos?.join("\n")} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">

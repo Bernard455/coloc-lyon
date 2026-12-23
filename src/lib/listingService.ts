@@ -16,6 +16,7 @@ import { canManageListing, type ListingAction, type ListingActor } from "@/lib/l
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
 import { isLikelyDuplicate } from "@/lib/dedupe";
+import { removeStoredPhotos } from "@/lib/photoStorage";
 import { evaluateFreshness } from "@/lib/listingFreshness";
 import { MANUAL_FORM_ID_PREFIX } from "@/lib/ingestionRules";
 import { REMOVAL_REPORTS, type RemovalRequest } from "@/lib/memberListings";
@@ -272,5 +273,6 @@ export async function deleteListingPermanently(
     }),
     prisma.listing.delete({ where: { id } })
   ]);
+  await removeStoredPhotos(listing.photos.map((p) => p.url));
   return { ok: true, value: { id } };
 }
