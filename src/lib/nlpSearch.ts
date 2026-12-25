@@ -15,7 +15,7 @@
  */
 
 import { findCityInText, type CityOption } from "@/lib/citySearch";
-import { MIN_GROUP_SIZE, MAX_GROUP_SIZE, defaultRoomsForGroupSize, type PropertyType, type SearchFilters } from "@/types/listing";
+import { MIN_GROUP_SIZE, MAX_GROUP_SIZE, defaultRoomsForGroupSize, defaultTypesForGroupSize, type PropertyType, type SearchFilters } from "@/types/listing";
 
 export interface ParsedIntent {
   propertyTypes?: PropertyType[];
@@ -25,7 +25,7 @@ export interface ParsedIntent {
   nearTram?: boolean;
   neighborhoodHint?: string;
   cityHint?: CityOption;
-  groupSizeHint?: number;
+  groupSizeHint?: number; // 1 = cherche seul
   numberOfRoomsHint?: number[];
 }
 
@@ -35,6 +35,9 @@ const PROPERTY_TYPE_KEYWORDS: Array<{ regex: RegExp; type: PropertyType }> = [
   { regex: /\bcoloc(ation)?s? (déjà )?constituée?s?\b|\bcoloc existante\b/i, type: "EXISTING_ROOMMATE_SHARE" },
   { regex: /\bchambre?s? (seule|individuelle)s?\b/i, type: "SINGLE_ROOM" }
 ];
+
+/** « je cherche seule », « je suis seul », « pour moi seul », « pour une personne » */
+const ALONE = /\b(?:cherche|suis|moi|tou(?:t|te))\s+(?:tou(?:t|te)\s+)?seule?\b|\bpour (?:1|une) (?:seule )?personne\b/i;
 
 const KNOWN_NEIGHBORHOODS = [
   "Bellecour", "Croix-Rousse", "Guillotière", "Part-Dieu", "Monplaisir",
@@ -88,6 +91,9 @@ export function parseSearchQuery(query: string): ParsedIntent {
       intent.groupSizeHint = n;
       intent.numberOfRoomsHint = defaultRoomsForGroupSize(n);
     }
+  } else if (ALONE.test(q) || intent.propertyTypes?.join() === "SINGLE_ROOM") {
+    intent.groupSizeHint = 1;
+    intent.numberOfRoomsHint = defaultRoomsForGroupSize(1);
   }
 
   return intent;
@@ -95,12 +101,15 @@ export function parseSearchQuery(query: string): ParsedIntent {
 
 /** Fusionne l'intention extraite du texte libre avec les filtres structurés déjà actifs (la ville est gérée à part, voir citySearch.ts). */
 export function mergeIntentIntoFilters(base: SearchFilters, intent: ParsedIntent): SearchFilters {
+  const groupSize = intent.groupSizeHint ?? base.groupSize;
+  // Passer de « seul » à « en groupe » change les types de logement utiles.
+  const switched = (groupSize === 1) !== (base.groupSize === 1);
   return {
     ...base,
-    propertyTypes: intent.propertyTypes ?? base.propertyTypes,
+    propertyTypes: intent.propertyTypes ?? (switched ? defaultTypesForGroupSize(groupSize) : base.propertyTypes),
     maxPricePerPersonEuros: intent.maxPricePerPersonEuros ?? base.maxPricePerPersonEuros,
     maxTotalRentEuros: intent.maxTotalRentEuros ?? base.maxTotalRentEuros,
-    groupSize: intent.groupSizeHint ?? base.groupSize,
+    groupSize,
     numberOfRooms: intent.numberOfRoomsHint ?? base.numberOfRooms
   };
 }

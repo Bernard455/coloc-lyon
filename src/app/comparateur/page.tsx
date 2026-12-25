@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { parsePeople, pricePerPersonEuros } from "@/lib/groupRent";
+import { parsePeople, personalRentEuros, surfacePerPerson } from "@/lib/groupRent";
 import type { ListingDTO } from "@/types/listing";
 
-const ROWS: { label: string; get: (l: ListingDTO) => React.ReactNode }[] = [
+type ComparedListing = ListingDTO & { available: boolean; surfaceEach: number | null };
+
+const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = [
   { label: "Prix total", get: (l) => `${l.totalRentEuros} €/mois` },
   { label: "Prix / personne", get: (l) => `${l.pricePerPersonEuros} €` },
   { label: "Surface", get: (l) => (l.surfaceM2 ? `${l.surfaceM2} m²` : "—") },
+  { label: "Surface / personne", get: (l) => (l.surfaceEach !== null ? `${l.surfaceEach} m²` : "—") },
   { label: "Chambres", get: (l) => l.numberOfRooms },
   { label: "4e coloc", get: (l) => (l.fourthRoomStatus === "COMPATIBLE" ? "✅" : l.fourthRoomStatus === "NOT_COMPATIBLE" ? "❌" : "❓") },
   { label: "DPE", get: (l) => l.dpeRating ?? "—" },
   { label: "Métro", get: (l) => (l.distanceMetroM !== null ? `${l.distanceMetroM} m` : "—") },
-  { label: "Quartier", get: (l) => l.neighborhood ?? "—" },
-  { label: "Score qualité", get: (l) => (l.qualityScore !== null ? `${l.qualityScore}/100` : "—") }
+  { label: "Quartier", get: (l) => l.neighborhood ?? "—" }
 ];
-
-type ComparedListing = ListingDTO & { available: boolean };
 
 interface DetailResponse {
   listing?: ListingDTO;
@@ -46,7 +46,8 @@ export default function ComparatorPage() {
         const people = parsePeople(params.get("colocs"), r.listing.numberOfRooms);
         found.push({
           ...r.listing,
-          pricePerPersonEuros: pricePerPersonEuros(Math.round(r.listing.totalRentEuros * 100), people),
+          pricePerPersonEuros: personalRentEuros({ ...r.listing, totalRent: Math.round(r.listing.totalRentEuros * 100) }, people),
+          surfaceEach: surfacePerPerson(r.listing, people),
           available: r.available !== false
         });
       }

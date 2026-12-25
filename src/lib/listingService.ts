@@ -11,7 +11,7 @@
 import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
+import { detectSuspicious } from "@/lib/scoring";
 import { canManageListing, canViewListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
@@ -41,13 +41,15 @@ function eventCreate(
   });
 }
 
-/** Score qualité et détection de fraude, comparés aux annonces actives de la même ville. */
-async function computeQuality(data: ListingInput, excludeId?: string) {
+/** Détection de fraude, par rapport aux annonces actives du même genre dans la même ville. */
+async function checkSuspicion(data: ListingInput, excludeId?: string) {
   const comparable = await prisma.listing.findMany({
     where: {
       city: data.city,
       numberOfRooms: data.numberOfRooms,
       status: "ACTIVE",
+      // Le loyer d'une chambre ne se compare pas à celui d'un logement entier.
+      propertyType: data.propertyType === "SINGLE_ROOM" ? "SINGLE_ROOM" : { not: "SINGLE_ROOM" },
       ...(excludeId ? { id: { not: excludeId } } : {})
     },
     select: { totalRent: true }
@@ -55,21 +57,6 @@ async function computeQuality(data: ListingInput, excludeId?: string) {
   const median = comparable.length
     ? comparable.map((c) => c.totalRent).sort((a, b) => a - b)[Math.floor(comparable.length / 2)] / 100
     : null;
-
-  const scoreBreakdown = computeQualityScore({
-    totalRentEuros: data.totalRentEuros,
-    surfaceM2: data.surfaceM2 ?? null,
-    numberOfRooms: data.numberOfRooms,
-    propertyType: data.propertyType,
-    dpeRating: data.dpeRating ?? null,
-    distanceMetroM: null,
-    distanceTramM: null,
-    neighborhood: data.neighborhood ?? null,
-    furnished: data.furnished ?? null,
-    photosCount: data.photos.length,
-    descriptionLength: data.description.length,
-    marketMedianRentEuros: median
-  });
 
   const suspicion = detectSuspicious({
     totalRentEuros: data.totalRentEuros,
@@ -83,8 +70,6 @@ async function computeQuality(data: ListingInput, excludeId?: string) {
   });
 
   return {
-    qualityScore: scoreBreakdown.total,
-    scoreBreakdown: scoreBreakdown as unknown as Prisma.InputJsonValue,
     isSuspicious: suspicion.isSuspicious,
     suspiciousReasons: suspicion.reasons
   };
@@ -106,7 +91,7 @@ export interface CreateOptions {
  */
 export async function createListing(data: ListingInput, actor: ListingActor, options: CreateOptions = { visibility: "PUBLIC" }): Promise<ServiceResult<CreatedListing>> {
   const now = new Date();
-  const quality = await computeQuality(data);
+  const suspicion = await checkSuspicion(data);
   const twins = await findTwins(candidateFromInput(data));
   const sameLink = twins.filter((t) => t.reason === "link");
   const lookalike = twins.find((t) => t.reason !== "link");
@@ -120,7 +105,7 @@ export async function createListing(data: ListingInput, actor: ListingActor, opt
     const listing = await tx.listing.create({
       data: {
         ...listingColumnsFromInput(data),
-        ...quality,
+        ...suspicion,
         ...audience,
         publicAt: plan.publicAt,
         ...(options.contested ? { status: "PENDING_REVIEW" as const } : {}),
@@ -325,7 +310,7 @@ function checkRight(actor: ListingActor, action: ListingAction, listing: { statu
   return fail(right.reason === "Annonce introuvable" ? 404 : 403, right.reason ?? "Action non autorisée");
 }
 
-/** Modification complète d'une annonce (score recalculé, champs modifiés journalisés). */
+/** Modification complète d'une annonce (détection de fraude refaite, champs modifiés journalisés). */
 export async function updateListing(id: string, data: ListingInput, actor: ListingActor): Promise<ServiceResult<{ id: string; changed: string[] }>> {
   const before = await loadForAction(id);
   if (!before) return fail(404, "Annonce introuvable");
@@ -341,7 +326,7 @@ export async function updateListing(id: string, data: ListingInput, actor: Listi
 
   if (changed.length === 0) return { ok: true, value: { id, changed } };
 
-  const quality = await computeQuality(data, id);
+  const suspicion = await checkSuspicion(data, id);
   await prisma.$transaction([
     // Photos : remplacées seulement si la liste a changé, et seulement celles de CETTE annonce.
     ...(photosDiffer ? [prisma.photo.deleteMany({ where: { listingId: id } })] : []),
@@ -349,7 +334,7 @@ export async function updateListing(id: string, data: ListingInput, actor: Listi
       where: { id },
       data: {
         ...columns,
-        ...quality,
+        ...suspicion,
         ...(photosDiffer ? { photos: { create: newPhotos.map((url, position) => ({ url, position })) } } : {})
       }
     }),

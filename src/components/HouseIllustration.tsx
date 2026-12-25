@@ -18,7 +18,7 @@ export function HouseIllustration({ people, className = "" }: { people: number; 
   return (
     <svg
       role="img"
-      aria-label={`Une maison avec ${people} fenêtres allumées, une par colocataire`}
+      aria-label={people === 1 ? "Une maison avec une fenêtre allumée" : `Une maison avec ${people} fenêtres allumées, une par colocataire`}
       viewBox="0 0 520 424"
       className={`overflow-visible ${className}`}
     >

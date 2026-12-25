@@ -1,12 +1,20 @@
 import { describe, it, expect } from "vitest";
 import {
   compareListings,
-  maxTotalRentCents,
+  fitsBudget,
   parsePeople,
   parsePositiveNumber,
+  personalRentEuros,
   pricePerPersonEuros,
-  roomVerdict
+  rentCaption,
+  roomVerdict,
+  surfacePerPerson
 } from "./groupRent";
+import type { FourthRoomStatus, PropertyType } from "@/types/listing";
+
+const flat = { propertyType: "APARTMENT" as PropertyType, numberOfRooms: 4, totalRent: 155000, surfaceM2: 95 as number | null };
+const room = { ...flat, propertyType: "SINGLE_ROOM" as PropertyType, totalRent: 54000 };
+const share = { ...flat, propertyType: "EXISTING_ROOMMATE_SHARE" as PropertyType, totalRent: 160000, surfaceM2: 80 };
 
 describe("loyer par personne", () => {
   it("divise par le nombre réel de colocataires", () => {
@@ -17,14 +25,42 @@ describe("loyer par personne", () => {
   });
 
   it("reste cohérent avec le plafond, à l'euro près", () => {
-    expect(maxTotalRentCents(4, 388)! >= 155000).toBe(true);
-    expect(maxTotalRentCents(4, 387)! >= 155000).toBe(false);
+    expect(fitsBudget(flat, 4, 388)).toBe(true);
+    expect(fitsBudget(flat, 4, 387)).toBe(false);
   });
 
   it("applique le plafond le plus bas, ou aucun", () => {
-    expect(maxTotalRentCents(4, 500, 1600)).toBe(160000);
-    expect(maxTotalRentCents(4, undefined, 1600)).toBe(160000);
-    expect(maxTotalRentCents(4)).toBeUndefined();
+    expect(fitsBudget(flat, 4, 500, 1550)).toBe(true);
+    expect(fitsBudget(flat, 4, 500, 1549)).toBe(false);
+    expect(fitsBudget(flat, 4, undefined, 1549)).toBe(false);
+    expect(fitsBudget(flat, 4)).toBe(true);
+  });
+
+  it("ne divise jamais le loyer d'une chambre", () => {
+    for (const people of [1, 2, 4]) expect(personalRentEuros(room, people)).toBe(540);
+    expect(fitsBudget(room, 4, 450)).toBe(false);
+    expect(fitsBudget(room, 1, 540)).toBe(true);
+  });
+
+  it("partage une colocation formée entre ses chambres, même pour une personne seule", () => {
+    for (const people of [1, 2, 6]) expect(personalRentEuros(share, people)).toBe(400);
+  });
+
+  it("explique le loyer affiché", () => {
+    const euros = (l: typeof flat) => ({ ...l, totalRentEuros: l.totalRent / 100 });
+    expect(rentCaption(euros(room), 4)).toBe("par mois, pour la chambre");
+    expect(rentCaption(euros(share), 1)).toMatch(/^par personne, 1.600 € en tout$/);
+    expect(rentCaption(euros(flat), 4)).toMatch(/^chacun, 1.550 € en tout$/);
+    expect(rentCaption(euros(flat), 1)).toBe("par mois");
+    expect(rentCaption(euros(flat))).toMatch(/^par chambre/);
+  });
+
+  it("donne la surface de chacun seulement quand elle a un sens", () => {
+    expect(surfacePerPerson(flat, 4)).toBe(24);
+    expect(surfacePerPerson(share, 1)).toBe(20);
+    expect(surfacePerPerson(flat, 1)).toBeNull();
+    expect(surfacePerPerson(room, 4)).toBeNull();
+    expect(surfacePerPerson({ ...flat, surfaceM2: null }, 4)).toBeNull();
   });
 });
 
@@ -43,11 +79,19 @@ describe("lecture des nombres", () => {
 
 describe("chambres", () => {
   it("explique s'il manque des chambres", () => {
-    expect(roomVerdict(4, 4, "UNKNOWN")).toBe("Une chambre pour chacun");
-    expect(roomVerdict(3, 4, "COMPATIBLE")).toBe("Une pièce peut servir de chambre en plus");
-    expect(roomVerdict(3, 4, "UNKNOWN")).toContain("à voir avec le propriétaire");
-    expect(roomVerdict(3, 4, "NOT_COMPATIBLE")).toBe("Il manque une chambre");
-    expect(roomVerdict(3, 6, "COMPATIBLE")).toBe("Il manque 3 chambres");
+    const verdict = (numberOfRooms: number, people: number, fourthRoomStatus: FourthRoomStatus) =>
+      roomVerdict({ propertyType: "APARTMENT", numberOfRooms, fourthRoomStatus }, people);
+    expect(verdict(4, 4, "UNKNOWN")).toBe("Une chambre pour chacun");
+    expect(verdict(3, 4, "COMPATIBLE")).toBe("Une pièce peut servir de chambre en plus");
+    expect(verdict(3, 4, "UNKNOWN")).toContain("à voir avec le propriétaire");
+    expect(verdict(3, 4, "NOT_COMPATIBLE")).toBe("Il manque une chambre");
+    expect(verdict(3, 6, "COMPATIBLE")).toBe("Il manque 3 chambres");
+    expect(verdict(2, 1, "UNKNOWN")).toBe("Tout le logement pour toi");
+  });
+
+  it("ne promet pas une chambre à chacun quand une seule est à louer", () => {
+    expect(roomVerdict({ ...room, fourthRoomStatus: "UNKNOWN" }, 4)).toBe("Une seule chambre à louer");
+    expect(roomVerdict({ ...share, fourthRoomStatus: "UNKNOWN" }, 1)).toBe("Une colocation déjà formée");
   });
 });
 

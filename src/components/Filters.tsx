@@ -71,15 +71,17 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={Boolean(filters.onlyFourCompatible)}
-          onChange={(e) => onChange({ ...filters, onlyFourCompatible: e.target.checked })}
-          className="h-4 w-4 accent-brand-500"
-        />
-        Uniquement les logements confirmés pour {filters.groupSize} colocataires
-      </label>
+      {filters.groupSize > 1 && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={Boolean(filters.onlyFourCompatible)}
+            onChange={(e) => onChange({ ...filters, onlyFourCompatible: e.target.checked })}
+            className="h-4 w-4 accent-brand-500"
+          />
+          Uniquement les logements confirmés pour {filters.groupSize} colocataires
+        </label>
+      )}
 
       <div>
         <p className="mb-2 text-sm font-semibold">Équipements</p>

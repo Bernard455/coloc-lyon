@@ -233,7 +233,8 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
         </label>
 
         <label className="text-sm font-medium">
-          Loyer total (€/mois) *
+          Loyer (€/mois) *
+          <span className="block font-normal text-ink-muted dark:text-gray-400">Chambre individuelle : le loyer de la chambre. Sinon : celui de tout le logement.</span>
           <input name="totalRentEuros" type="number" required min={1} step="0.01" defaultValue={values.totalRent !== undefined ? values.totalRent / 100 : undefined} className={INPUT} />
         </label>
 

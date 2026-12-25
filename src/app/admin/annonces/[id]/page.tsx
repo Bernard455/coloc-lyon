@@ -28,7 +28,6 @@ type DetailListing = Omit<ListingFormInitial, "photos" | "source"> & {
   lastVerifiedAt: string | null;
   hiddenAt: string | null;
   archivedAt: string | null;
-  qualityScore: number | null;
   _count: { favorites: number };
 };
 
@@ -155,7 +154,6 @@ export default function AdminListingDetailPage({ params }: { params: { id: strin
             </span>{" "}
             · Propriétaire : {listing.createdBy ? listing.createdBy.name ?? listing.createdBy.email : "aucun (équipe seulement)"}
             {" "}· {listing._count.favorites} favori{listing._count.favorites > 1 ? "s" : ""}
-            {listing.qualityScore !== null && <> · Score {listing.qualityScore}/100</>}
           </p>
           {listing.status === "ACTIVE" && (
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">

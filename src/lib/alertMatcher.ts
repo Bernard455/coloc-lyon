@@ -4,6 +4,7 @@
  */
 import { prisma } from "@/lib/db";
 import { publicListingWhere } from "@/lib/listingVisibility";
+import { fitsBudget } from "@/lib/groupRent";
 
 interface AlertCriteria {
   maxTotalRentEuros: number;
@@ -25,10 +26,8 @@ export async function matchNewListingsToAlerts(newListingIds: string[]) {
     const criteria = alert.criteria as unknown as AlertCriteria;
     const groupSize = criteria.groupSize ?? 4;
     const matches = listings.filter((l) => {
-      const pricePerPerson = l.totalRent / 100 / Math.max(groupSize, 1);
       return (
-        l.totalRent / 100 <= criteria.maxTotalRentEuros &&
-        pricePerPerson <= criteria.maxPricePerPersonEuros &&
+        fitsBudget(l, groupSize, criteria.maxPricePerPersonEuros, criteria.maxTotalRentEuros) &&
         criteria.numberOfRooms.includes(l.numberOfRooms) &&
         criteria.cities.includes(l.city)
       );

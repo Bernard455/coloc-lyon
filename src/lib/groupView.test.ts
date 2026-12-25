@@ -14,7 +14,7 @@ describe("groupView", () => {
   });
 
   it("trie et garde les logements indisponibles à la fin", () => {
-    const item = (id: string, totalRentEuros: number, surfaceM2: number | null, available = true) => ({ id, available, listing: { totalRentEuros, surfaceM2 } });
+    const item = (id: string, pricePerPersonEuros: number, surfaceM2: number | null, available = true) => ({ id, available, listing: { pricePerPersonEuros, surfaceM2 } });
     const items = [item("cher", 2000, 120), item("loue", 500, 200, false), item("bas", 1000, null), { id: "retire", available: false, listing: null }];
     const ids = (sort: "recent" | "price" | "surface") => sortSelection(items, sort).map((i) => i.id);
     expect(ids("recent")).toEqual(["cher", "bas", "loue", "retire"]);

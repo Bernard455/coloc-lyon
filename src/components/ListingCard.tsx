@@ -1,10 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ScoreBadge } from "./ScoreBadge";
 import { ShareListingButton } from "./ShareListingButton";
 import type { ListingDTO } from "@/types/listing";
 import { getPresentAmenities } from "@/lib/amenities";
-import { roomVerdict } from "@/lib/groupRent";
+import { rentCaption, roomVerdict, surfacePerPerson } from "@/lib/groupRent";
 
 const PROPERTY_TYPE_LABELS: Record<ListingDTO["propertyType"], string> = {
   APARTMENT: "Appartement",
@@ -15,7 +14,7 @@ const PROPERTY_TYPE_LABELS: Record<ListingDTO["propertyType"], string> = {
 
 /**
  * Carte d'annonce. Sans `groupSize` (favoris, groupes), le loyer affiché est
- * celui par chambre, car la taille du groupe n'est pas connue.
+ * celui par chambre, car la taille du groupe n'est pas connue. `groupSize` 1 = cherche seul.
  */
 export function ListingCard({
   listing,
@@ -35,10 +34,14 @@ export function ListingCard({
   canShare?: boolean;
 }) {
   const href = groupSize ? `/listing/${listing.id}?colocs=${groupSize}` : `/listing/${listing.id}`;
+  const surfaceEach = groupSize ? surfacePerPerson(listing, groupSize) : null;
   const facts = [
     PROPERTY_TYPE_LABELS[listing.propertyType],
     listing.surfaceM2 ? `${listing.surfaceM2} m²` : null,
-    `${listing.numberOfRooms} chambre${listing.numberOfRooms > 1 ? "s" : ""}`,
+    // Pour une chambre à louer, ce nombre décrit le logement autour, pas ce qu'on loue.
+    listing.propertyType !== "SINGLE_ROOM"
+      ? `${listing.numberOfRooms} chambre${listing.numberOfRooms > 1 ? "s" : ""}`
+      : listing.numberOfRooms > 1 ? `logement de ${listing.numberOfRooms} chambres` : null,
     listing.numberOfBathrooms ? `${listing.numberOfBathrooms} SdB` : null,
     listing.dpeRating ? `DPE ${listing.dpeRating}` : null,
     listing.distanceMetroM !== null && listing.distanceMetroM !== undefined ? `métro à ${listing.distanceMetroM} m` : null,
@@ -95,7 +98,7 @@ export function ListingCard({
               {listing.pricePerPersonEuros.toLocaleString("fr-FR")} €
             </span>
             <span className="text-ink-muted dark:text-gray-400">
-              {groupSize ? "chacun" : "par chambre"}, {listing.totalRentEuros.toLocaleString("fr-FR")} € en tout
+              {rentCaption(listing, groupSize)}
             </span>
           </p>
           <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-snug">{listing.title}</h3>
@@ -108,13 +111,9 @@ export function ListingCard({
 
         <div className="mb-4 mt-3 flex items-center justify-between gap-3">
           <p className="font-semibold">
-            {groupSize ? roomVerdict(listing.numberOfRooms, groupSize, listing.fourthRoomStatus) : ""}
+            {groupSize ? roomVerdict(listing, groupSize) : ""}
           </p>
-          {listing.qualityScore !== null && (
-            <div className="shrink-0">
-              <ScoreBadge score={listing.qualityScore} breakdown={listing.scoreBreakdown} />
-            </div>
-          )}
+          {surfaceEach !== null && <p className="shrink-0 text-ink-muted dark:text-gray-400">{surfaceEach} m² chacun</p>}
         </div>
 
         {onToggleCompare && (

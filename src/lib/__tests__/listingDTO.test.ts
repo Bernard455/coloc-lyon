@@ -38,8 +38,6 @@ const rawListing = {
   source: "OTHER",
   sourceUrl: "https://example.com",
   externalPublishedAt: "2026-07-20T00:00:00.000Z",
-  qualityScore: 85,
-  scoreBreakdown: { total: 85, factors: [] },
   isSuspicious: false
 };
 
@@ -48,6 +46,11 @@ describe("listingToDTO", () => {
     const dto = listingToDTO(rawListing);
     expect(dto.totalRentEuros).toBe(1550);
     expect(dto.pricePerPersonEuros).toBe(Math.round(1550 / 4));
+  });
+
+  it("garde le vrai loyer d'une chambre, même pour un groupe", () => {
+    expect(listingToDTO({ ...rawListing, propertyType: "SINGLE_ROOM", totalRent: 54000 }, 4).pricePerPersonEuros).toBe(540);
+    expect(listingToDTO(rawListing, 2).pricePerPersonEuros).toBe(775);
   });
 
   it("extrait les URLs des objets photo imbriqués", () => {

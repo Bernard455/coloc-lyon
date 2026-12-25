@@ -37,7 +37,7 @@ export function MapView({ listings }: { listings: ListingDTO[] }) {
           <Popup>
             <div className="w-48">
               <p className="font-semibold">{listing.title}</p>
-              <p className="text-sm">{listing.totalRentEuros} € /mois · {listing.pricePerPersonEuros} €/pers.</p>
+              <p className="text-sm">{listing.totalRentEuros.toLocaleString("fr-FR")} € par mois{listing.pricePerPersonEuros < listing.totalRentEuros && `, ${listing.pricePerPersonEuros.toLocaleString("fr-FR")} € par personne`}</p>
               <Link href={`/listing/${listing.id}`} className="text-sm text-brand-600 underline">
                 Voir l'annonce
               </Link>

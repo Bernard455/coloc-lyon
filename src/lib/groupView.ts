@@ -39,7 +39,7 @@ export const SELECTION_SORT_LABELS: Record<SelectionSort, string> = {
 };
 
 export interface SelectionItem {
-  listing: Pick<ListingDTO, "totalRentEuros" | "surfaceM2"> | null;
+  listing: Pick<ListingDTO, "pricePerPersonEuros" | "surfaceM2"> | null;
   available: boolean;
 }
 
@@ -50,7 +50,7 @@ export function sortSelection<T extends SelectionItem>(items: T[], sort: Selecti
     const order = usable(a) - usable(b);
     if (order !== 0 || sort === "recent" || !a.listing || !b.listing) return order;
     return sort === "price"
-      ? a.listing.totalRentEuros - b.listing.totalRentEuros
+      ? a.listing.pricePerPersonEuros - b.listing.pricePerPersonEuros
       : (b.listing.surfaceM2 ?? 0) - (a.listing.surfaceM2 ?? 0);
   });
 }

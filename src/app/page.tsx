@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -14,7 +14,7 @@ import { Toast, type ToastState } from "@/components/Toast";
 import { ALL_FRANCE, expandSelection, toggleOption, type CitySelection } from "@/lib/citySearch";
 import { compareListings } from "@/lib/groupRent";
 import { parseSearchQuery, mergeIntentIntoFilters } from "@/lib/nlpSearch";
-import { ALL_ROOM_COUNTS, DEFAULT_FILTERS, defaultRoomsForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
+import { ALL_ROOM_COUNTS, DEFAULT_FILTERS, defaultRoomsForGroupSize, defaultTypesForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
 
 // La carte utilise `window` (Leaflet) → chargement client uniquement
 const MapView = dynamic(() => import("@/components/MapView").then((m) => m.MapView), { ssr: false });
@@ -47,6 +47,7 @@ export default function HomePage() {
   const [showFilters, setShowFilters] = useState(false);
   const [tagline, setTagline] = useState("");
   const [showAll, setShowAll] = useState(false); // ignore tout sauf les villes
+  const lastGroupSize = useRef(DEFAULT_FILTERS.groupSize);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -116,6 +117,19 @@ export default function HomePage() {
   };
   const changeGroupSize = (n: number) => applyFilters({ ...filters, groupSize: n, numberOfRooms: defaultRoomsForGroupSize(n) });
 
+  // Seul : chambres et colocations déjà formées. Retour en groupe : la taille choisie avant.
+  const changeAlone = (alone: boolean) => {
+    if (alone) lastGroupSize.current = filters.groupSize;
+    const groupSize = alone ? 1 : lastGroupSize.current;
+    applyFilters({
+      ...filters,
+      groupSize,
+      numberOfRooms: defaultRoomsForGroupSize(groupSize),
+      propertyTypes: defaultTypesForGroupSize(groupSize),
+      onlyFourCompatible: false
+    });
+  };
+
   const handleNaturalSearch = (query: string) => {
     const intent = parseSearchQuery(query);
     const next = mergeIntentIntoFilters({ ...filters, query, page: 1 }, intent);
@@ -156,6 +170,7 @@ export default function HomePage() {
       prev.some((l) => l.id === listing.id) ? prev.filter((l) => l.id !== listing.id) : [...prev, listing].slice(-2)
     );
 
+  const alone = filters.groupSize === 1;
   const listings = result?.listings ?? [];
   const cheapest = result?.cheapestPerPersonEuros ?? null;
   const title = failed
@@ -163,17 +178,19 @@ export default function HomePage() {
     : !result
       ? "Recherche en cours"
       : result.total > 0
-        ? `${result.total} logement${result.total > 1 ? "s" : ""}${showAll ? " en tout" : ` pour ${filters.groupSize}`}`
+        ? `${result.total} logement${result.total > 1 ? "s" : ""}${showAll ? " en tout" : alone ? " pour toi" : ` pour ${filters.groupSize}`}`
         : cheapest !== null
           ? "Rien à ce prix"
           : "Pas encore de logement ici";
   const emptyText = failed
     ? "Vérifie ta connexion, puis change un critère pour relancer la recherche."
     : cheapest !== null
-      ? `Le moins cher est à ${cheapest.toLocaleString("fr-FR")} € chacun. Augmente un peu ton loyer maximum.`
-      : "Essaie une autre ville, un autre nombre de colocataires ou moins de filtres.";
+      ? `Le moins cher est à ${cheapest.toLocaleString("fr-FR")} €${alone ? "" : " chacun"}. Augmente un peu ton loyer maximum.`
+      : alone
+        ? "Essaie une autre ville ou moins de filtres."
+        : "Essaie une autre ville, un autre nombre de colocataires ou moins de filtres.";
   const others = failed || !result ? 0 : result.otherCount;
-  const comparison = compared.length === 2 ? compareListings(compared[0], compared[1]) : null;
+  const comparison = compared.length === 2 ? compareListings(compared[0], compared[1], filters.groupSize) : null;
 
   return (
     <>
@@ -195,6 +212,7 @@ export default function HomePage() {
         <GroupSearchBar
           groupSize={filters.groupSize}
           onGroupSize={changeGroupSize}
+          onAlone={changeAlone}
           selection={selection}
           onSelection={setSelection}
           budget={budget}
@@ -258,11 +276,11 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl2 border-2 border-brand-200 px-7 py-5 dark:border-gray-700">
               <p className="min-w-0 flex-1 basis-72 text-lg">
                 {showAll
-                  ? "Tu vois tous les logements de ces villes, même trop petits ou trop chers pour vous."
-                  : `${others} autre${others > 1 ? "s" : ""} logement${others > 1 ? "s" : ""} ne correspond${others > 1 ? "ent" : ""} pas à vos critères (chambres, loyer ou type).`}
+                  ? `Tu vois tous les logements de ces villes, même trop petits ou trop chers pour ${alone ? "toi" : "vous"}.`
+                  : `${others} autre${others > 1 ? "s" : ""} logement${others > 1 ? "s" : ""} ne correspond${others > 1 ? "ent" : ""} pas à ${alone ? "tes" : "vos"} critères (chambres, loyer ou type).`}
               </p>
               <button type="button" onClick={() => setShowAll((v) => !v)} className="btn-outline">
-                {showAll ? "Revenir à notre recherche" : "Voir tous les logements"}
+                {showAll ? alone ? "Revenir à ma recherche" : "Revenir à notre recherche" : "Voir tous les logements"}
               </button>
             </div>
           )}

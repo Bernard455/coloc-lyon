@@ -14,7 +14,7 @@ import { newPhotosSchema } from "@/lib/listingPhotos";
 import { saveWithPhotos } from "@/lib/photoStorage";
 import { publicListingWhere, visibilitySchema } from "@/lib/listingVisibility";
 import { gradeReadings, readingSchema } from "@/lib/siteLearning";
-import { maxTotalRentCents, parsePeople, parsePositiveNumber, pricePerPersonEuros } from "@/lib/groupRent";
+import { fitsBudget, parsePeople, parsePositiveNumber, personalRentEuros } from "@/lib/groupRent";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ function toDTO(listing: any, groupSize: number): ListingDTO {
     description: listing.description,
     propertyType: listing.propertyType,
     totalRentEuros: listing.totalRent / 100,
-    pricePerPersonEuros: pricePerPersonEuros(listing.totalRent, groupSize),
+    pricePerPersonEuros: personalRentEuros({ totalRent: listing.totalRent, propertyType: listing.propertyType, numberOfRooms }, groupSize),
     chargesIncluded: listing.chargesIncluded,
     surfaceM2: listing.surfaceM2,
     numberOfRooms,
@@ -81,8 +81,6 @@ function toDTO(listing: any, groupSize: number): ListingDTO {
     source: listing.source,
     sourceUrl: listing.sourceUrl,
     publishedAt: listing.externalPublishedAt ? listing.externalPublishedAt.toISOString() : null,
-    qualityScore: listing.qualityScore,
-    scoreBreakdown: listing.scoreBreakdown,
     isSuspicious: listing.isSuspicious,
     popularity: getPopularityInfo(listing._count?.favorites ?? 0),
     amenities: amenityFlagsFromListing(listing)
@@ -95,18 +93,15 @@ export async function GET(req: NextRequest) {
   const cities = (params.get("cities") || "").split(",").filter(Boolean);
   const groupSize = parsePeople(params.get("groupSize"), 4);
   // Loyer absent ou invalide = pas de limite
-  const maxRent = maxTotalRentCents(
-    groupSize,
-    parsePositiveNumber(params.get("maxPricePerPersonEuros")),
-    parsePositiveNumber(params.get("maxTotalRentEuros"))
-  );
+  const maxPerPerson = parsePositiveNumber(params.get("maxPricePerPersonEuros"));
+  const maxTotal = parsePositiveNumber(params.get("maxTotalRentEuros"));
   const numberOfRooms = (params.get("numberOfRooms") || String(groupSize)).split(",").map(Number).filter(Number.isInteger);
   const propertyTypes = (params.get("propertyTypes") || "").split(",").filter(Boolean) as PropertyType[];
   const onlyFourCompatible = params.get("onlyFourCompatible") === "true";
   const amenities = parseAmenities(params.get("amenities"));
   const sort = (params.get("sort") || "price_asc") as SortOption;
-  const page = Math.max(1, Number(params.get("page") || 1));
-  const pageSize = Math.min(48, Number(params.get("pageSize") || 24));
+  const page = Math.max(1, Math.floor(parsePositiveNumber(params.get("page")) ?? 1));
+  const pageSize = Math.min(48, Math.max(1, Math.floor(parsePositiveNumber(params.get("pageSize")) ?? 24)));
 
   const online = publicListingWhere();
   const whereAnyRent: Prisma.ListingWhereInput = {
@@ -118,46 +113,48 @@ export async function GET(req: NextRequest) {
     ...amenityWhere(amenities)
   };
 
-  // Le loyer par personne devient un plafond de loyer total (loyer x groupe) :
-  // le filtre se fait en base, donc le total affiché est exact.
-  const where: Prisma.ListingWhereInput = { ...whereAnyRent, totalRent: maxRent !== undefined ? { lte: maxRent } : undefined };
-
   // Logements des mêmes villes que les autres critères écartent : l'accueil les signale.
   const whereCities: Prisma.ListingWhereInput = { ...online, city: whereAnyRent.city };
 
-  const [totalInCities, total, rawListings] = await Promise.all([
+  const [totalInCities, candidates] = await Promise.all([
     prisma.listing.count({ where: whereCities }),
-    prisma.listing.count({ where }),
     prisma.listing.findMany({
-      where,
-      include: {
-        photos: { orderBy: { position: "asc" } },
-        _count: { select: { favorites: true } }
-      },
-      orderBy: buildOrderBy(sort),
-      take: pageSize,
-      skip: (page - 1) * pageSize
+      where: whereAnyRent,
+      select: { id: true, totalRent: true, propertyType: true, numberOfRooms: true },
+      orderBy: buildOrderBy(sort)
     })
   ]);
 
-  let listings = rawListings.map((l) => toDTO(l, groupSize));
+  // Une chambre, une colocation et un logement entier ne se partagent pas pareil :
+  // budget et tri par prix se calculent sur ce que chacun paie, avant la pagination.
+  const rentOf = new Map(candidates.map((c) => [c.id, personalRentEuros(c, groupSize)]));
+  const matching = candidates.filter((c) => fitsBudget(c, groupSize, maxPerPerson, maxTotal));
+  if (sort === "price_asc" || sort === "price_desc") {
+    const direction = sort === "price_asc" ? 1 : -1;
+    matching.sort(
+      (a, b) =>
+        direction * (rentOf.get(a.id)! - rentOf.get(b.id)!) ||
+        PROPERTY_TYPE_PRIORITY[a.propertyType] - PROPERTY_TYPE_PRIORITY[b.propertyType]
+    );
+  }
+  const total = matching.length;
+  const pageIds = matching.slice((page - 1) * pageSize, page * pageSize).map((c) => c.id);
 
-  // Tri secondaire par priorité de type de logement (logements entiers > coloc > chambre),
-  // en respectant le tri principal choisi par l'utilisateur pour les valeurs égales.
-  listings = listings.sort((a, b) => {
-    if ((sort === "price_asc" || sort === "price_desc") && a.totalRentEuros === b.totalRentEuros) {
-      const priorityDiff = PROPERTY_TYPE_PRIORITY[a.propertyType] - PROPERTY_TYPE_PRIORITY[b.propertyType];
-      if (priorityDiff !== 0) return priorityDiff;
-    }
-    return 0;
-  });
+  const rawListings = pageIds.length
+    ? await prisma.listing.findMany({
+        where: { id: { in: pageIds } },
+        include: {
+          photos: { orderBy: { position: "asc" } },
+          _count: { select: { favorites: true } }
+        }
+      })
+    : [];
+  const listings = rawListings
+    .sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id))
+    .map((l) => toDTO(l, groupSize));
 
   // Aucun résultat : on indique le loyer le plus bas pour ces critères, s'il y en a un.
-  let cheapestPerPersonEuros: number | null = null;
-  if (total === 0) {
-    const cheapest = await prisma.listing.aggregate({ where: whereAnyRent, _min: { totalRent: true } });
-    if (cheapest._min.totalRent !== null) cheapestPerPersonEuros = pricePerPersonEuros(cheapest._min.totalRent, groupSize);
-  }
+  const cheapestPerPersonEuros = total === 0 && candidates.length > 0 ? Math.min(...rentOf.values()) : null;
 
   return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros, otherCount: totalInCities - total });
 }

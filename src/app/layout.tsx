@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s | Comparo"
   },
   description:
-    "Compare, filtre et partage les logements que tu trouves pour ton groupe — colocations, appartements et maisons, avec score qualité automatique.",
+    "Compare, filtre et partage les logements que tu trouves pour ton groupe ou pour toi : colocations, chambres, appartements et maisons.",
   metadataBase: new URL("https://coloc-lyon.vercel.app"),
   openGraph: {
     title: "Comparo — Comparateur de logements en colocation",

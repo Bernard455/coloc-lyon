@@ -8,7 +8,6 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { displayName, initials, inviteLink, SELECTION_SORT_LABELS, sortSelection, type SelectionSort } from "@/lib/groupView";
 import { listingToDTO } from "@/lib/listingDTO";
 import { visibilityNotice } from "@/lib/listingVisibility";
-import type { ListingDTO } from "@/types/listing";
 
 interface Person {
   id: string;
@@ -102,7 +101,7 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
       ...f,
       available: f.listingAvailable,
       reserved: f.listing ? visibilityNotice(f.listing) : null,
-      listing: f.listing ? (listingToDTO(f.listing) as ListingDTO) : null
+      listing: f.listing ? listingToDTO(f.listing, count) : null
     })),
     sort
   );
@@ -142,7 +141,7 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
               <h2 className="title-display text-3xl">Notre sélection</h2>
               {cheapest && (
                 <p className="mt-1 text-lg text-ink-muted dark:text-gray-400">
-                  À partir de <strong className="text-brand-500 dark:text-brand-300">{Math.ceil(cheapest.totalRentEuros / count).toLocaleString("fr-FR")} € chacun</strong>
+                  À partir de <strong className="text-brand-500 dark:text-brand-300">{cheapest.pricePerPersonEuros.toLocaleString("fr-FR")} € chacun</strong>
                 </p>
               )}
             </div>
@@ -182,7 +181,7 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
                     {f.available && f.reserved && <p className="badge mb-2 self-start bg-brand-50 text-ink">{f.reserved}</p>}
                     {f.listing ? (
                       <ListingCard
-                        listing={{ ...f.listing, pricePerPersonEuros: Math.ceil(f.listing.totalRentEuros / count) }}
+                        listing={f.listing}
                         groupSize={count}
                         onToggleCompare={f.available ? toggleCompare : undefined}
                         isCompared={compared.includes(f.listingId)}

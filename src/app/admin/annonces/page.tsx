@@ -14,7 +14,6 @@ interface AdminListingRow {
   freshness: ListingFreshness;
   source: string;
   totalRentEuros: number;
-  qualityScore: number | null;
   isSuspicious: boolean;
   createdById: string | null;
   publicAt: string | null;
@@ -156,7 +155,6 @@ export default function AdminListingsPage() {
                 <th className="p-3">Annonce</th>
                 <th className="p-3">Statut</th>
                 <th className="p-3">Loyer</th>
-                <th className="p-3">Score</th>
                 <th className="p-3">Favoris</th>
                 <th className="p-3">Source</th>
                 <th className="p-3">Modifiée</th>
@@ -176,7 +174,6 @@ export default function AdminListingsPage() {
                     {l.isSuspicious && <span className="badge badge-danger ml-1">⚠️</span>}
                   </td>
                   <td className="p-3">{l.totalRentEuros} €</td>
-                  <td className="p-3">{l.qualityScore ?? "—"}</td>
                   <td className="p-3">{l._count.favorites}</td>
                   <td className="p-3 text-xs">{l.source}</td>
                   <td className="p-3 text-xs text-gray-400">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>

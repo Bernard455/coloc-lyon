@@ -56,21 +56,9 @@ export interface ListingDTO {
   source: SourcePlatform;
   sourceUrl: string;
   publishedAt: string | null;
-  qualityScore: number | null;
-  scoreBreakdown: ScoreBreakdown | null;
   isSuspicious: boolean;
   popularity: PopularityInfo | null;
   amenities: AmenityFlags;
-}
-
-export interface ScoreBreakdown {
-  total: number;
-  factors: Array<{
-    label: string;
-    positive: boolean;
-    weight: number;
-    detail: string;
-  }>;
 }
 
 export type SortOption =
@@ -84,7 +72,7 @@ export type SortOption =
 
 export interface SearchFilters {
   cities: string[];
-  groupSize: number; // taille du groupe recherché (2 à 8) — remplace le "4" auparavant fixe
+  groupSize: number; // taille du groupe recherché (2 à 8), ou 1 pour une recherche seul
   maxTotalRentEuros: number;
   maxPricePerPersonEuros: number;
   numberOfRooms: number[];
@@ -113,7 +101,17 @@ export const LYON_METRO_CITIES = [
 export const MIN_GROUP_SIZE = 2;
 export const MAX_GROUP_SIZE = 8;
 
+/** Toutes les tailles acceptées par le formulaire d'ajout. */
+export const ALL_ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => i + 1);
+
+/** Une personne seule cherche une chambre ou une place, un groupe cherche un logement à partager. */
+export function defaultTypesForGroupSize(groupSize: number): PropertyType[] {
+  return groupSize === 1 ? ["SINGLE_ROOM", "EXISTING_ROOMMATE_SHARE"] : ["APARTMENT", "HOUSE", "EXISTING_ROOMMATE_SHARE"];
+}
+
 function defaultRoomsForGroupSize(groupSize: number): number[] {
+  // Seul, la taille du logement partagé n'a pas d'importance.
+  if (groupSize === 1) return ALL_ROOM_COUNTS;
   // Priorité : logements avec exactement la taille du groupe, puis un de
   // moins (chambre en moins compensée par un salon convertible par ex).
   return groupSize > MIN_GROUP_SIZE ? [groupSize, groupSize - 1] : [groupSize];
@@ -125,7 +123,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
   maxTotalRentEuros: 1800, // 450 € x 4
   maxPricePerPersonEuros: 450,
   numberOfRooms: defaultRoomsForGroupSize(4),
-    propertyTypes: ["APARTMENT", "HOUSE", "EXISTING_ROOMMATE_SHARE"],
+  propertyTypes: defaultTypesForGroupSize(4),
   amenities: [],
   sort: "price_asc",
   page: 1,
@@ -133,9 +131,6 @@ export const DEFAULT_FILTERS: SearchFilters = {
 };
 
 export { defaultRoomsForGroupSize };
-
-/** Toutes les tailles acceptées par le formulaire d'ajout. */
-export const ALL_ROOM_COUNTS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 // Ordre de priorité utilisé pour le tri secondaire (après le critère de tri choisi)
 export const PROPERTY_TYPE_PRIORITY: Record<PropertyType, number> = {

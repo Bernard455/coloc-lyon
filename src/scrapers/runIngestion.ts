@@ -6,7 +6,7 @@
  * Aucune logique métier n'a changé — seul le point d'entrée est réutilisable.
  *
  * Étapes (inchangées) : récupération par adaptateur → géocodage (déjà fait
- * dans l'adaptateur manuel) → scoring IA → détection de suspicion →
+ * dans l'adaptateur manuel) → détection de suspicion →
  * upsert en base → déduplication inter-sources.
  * Nouveauté : les annonces d'une source qui ne réapparaissent plus dans un
  * run réussi sont marquées EXPIRED (au lieu de rester ACTIVE indéfiniment).
@@ -21,7 +21,7 @@ import { buildListingEvent, type ListingEventType } from "@/lib/listingEvents";
 import { TO_VERIFY_AFTER_DAYS } from "@/lib/listingFreshness";
 import { manualAdapter } from "./adapters/manual";
 import { jinkaAdapter } from "./adapters/jinka.example";
-import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
+import { detectSuspicious } from "@/lib/scoring";
 import { clusterDuplicates, type DedupeCandidate } from "@/lib/dedupe";
 import type { RawListing, SourceAdapter } from "./types";
 
@@ -109,33 +109,23 @@ export async function runIngestion(): Promise<IngestionSummary> {
         const content = found
           ? mergeSyncedContent({ ...found.listing, photos: found.listing.photos.map((p) => p.url) }, incoming, found.edited)
           : incoming;
-        // Le score porte sur ce qui sera affiché : la synchronisation ne met à
+        // Le contrôle porte sur ce qui sera affiché : la synchronisation ne met à
         // jour que « content », le reste vient de l'annonce déjà en base.
         const facts = existing ?? item;
 
-        // Médiane du marché local pour ce nb de chambres (utilisée par le scoring)
+        // Médiane du marché local pour ce nb de chambres (détection de fraude)
         const comparable = await prisma.listing.findMany({
-          where: { city: facts.city, numberOfRooms: facts.numberOfRooms, status: "ACTIVE" },
+          where: {
+            city: facts.city,
+            numberOfRooms: facts.numberOfRooms,
+            status: "ACTIVE",
+            propertyType: facts.propertyType === "SINGLE_ROOM" ? "SINGLE_ROOM" : { not: "SINGLE_ROOM" }
+          },
           select: { totalRent: true }
         });
         const median = comparable.length
           ? comparable.map((c) => c.totalRent).sort((a, b) => a - b)[Math.floor(comparable.length / 2)] / 100
           : null;
-
-        const scoreBreakdown = computeQualityScore({
-          totalRentEuros: content.totalRent / 100,
-          surfaceM2: facts.surfaceM2 ?? null,
-          numberOfRooms: facts.numberOfRooms,
-          propertyType: facts.propertyType,
-          dpeRating: facts.dpeRating ?? null,
-          distanceMetroM: null,
-          distanceTramM: null,
-          neighborhood: facts.neighborhood ?? null,
-          furnished: facts.furnished ?? null,
-          photosCount: content.photos.length,
-          descriptionLength: content.description.length,
-          marketMedianRentEuros: median
-        });
 
         const suspicion = detectSuspicious({
           totalRentEuros: content.totalRent / 100,
@@ -186,8 +176,6 @@ export async function runIngestion(): Promise<IngestionSummary> {
             sourceUrl: item.sourceUrl,
             sourceListingId: item.sourceListingId,
             externalPublishedAt: item.publishedAt ? new Date(item.publishedAt) : undefined,
-            qualityScore: scoreBreakdown.total,
-            scoreBreakdown: scoreBreakdown as any,
             isSuspicious: suspicion.isSuspicious,
             suspiciousReasons: suspicion.reasons,
             status: "ACTIVE",
@@ -201,8 +189,6 @@ export async function runIngestion(): Promise<IngestionSummary> {
             totalRent: content.totalRent,
             mainPhotoUrl: content.photos[0] ?? null,
             photos: { deleteMany: {}, create: content.photos.map((url, position) => ({ url, position })) },
-            qualityScore: scoreBreakdown.total,
-            scoreBreakdown: scoreBreakdown as any,
             isSuspicious: suspicion.isSuspicious,
             suspiciousReasons: suspicion.reasons,
             // Statut écrit seulement pour une annonce expirée qui réapparaît.

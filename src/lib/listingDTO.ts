@@ -1,16 +1,16 @@
 import { getPopularityInfo } from "@/lib/popularity";
 import type { ListingDTO } from "@/types/listing";
 import { amenityFlagsFromListing } from "@/lib/amenities";
-import { pricePerPersonEuros } from "@/lib/groupRent";
+import { personalRentEuros } from "@/lib/groupRent";
 
 /**
  * Convertit un enregistrement Listing brut (tel que renvoyé par Prisma via
  * une route API, photos incluses) en ListingDTO attendu par <ListingCard>.
  * Utilisé partout où une annonce arrive imbriquée dans un autre objet
  * (favori, item de groupe) plutôt que via /api/listings qui fait déjà cette
- * conversion côté serveur.
+ * conversion côté serveur. Sans `people`, on compte une personne par chambre.
  */
-export function listingToDTO(l: any): ListingDTO {
+export function listingToDTO(l: any, people?: number): ListingDTO {
   const numberOfRooms = l.numberOfRooms || 1;
   return {
     id: l.id,
@@ -18,7 +18,7 @@ export function listingToDTO(l: any): ListingDTO {
     description: l.description,
     propertyType: l.propertyType,
     totalRentEuros: l.totalRent / 100,
-    pricePerPersonEuros: pricePerPersonEuros(l.totalRent, numberOfRooms),
+    pricePerPersonEuros: personalRentEuros({ totalRent: l.totalRent, propertyType: l.propertyType, numberOfRooms }, people ?? numberOfRooms),
     chargesIncluded: l.chargesIncluded,
     surfaceM2: l.surfaceM2,
     numberOfRooms,
@@ -52,8 +52,6 @@ export function listingToDTO(l: any): ListingDTO {
     source: l.source,
     sourceUrl: l.sourceUrl,
     publishedAt: l.externalPublishedAt ?? null,
-    qualityScore: l.qualityScore,
-    scoreBreakdown: l.scoreBreakdown,
     isSuspicious: l.isSuspicious,
     popularity: getPopularityInfo(l._count?.favorites ?? l.favoritesCount ?? 0),
     amenities: amenityFlagsFromListing(l)

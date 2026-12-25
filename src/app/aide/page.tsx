@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Aide & FAQ" };
 const FAQ = [
   {
     q: "Comment ajouter une annonce que j'ai trouvée sur LeBonCoin ou PAP ?",
-    a: "Depuis l'accueil, clique sur \"Ajouter une annonce\". Recopie les infos et colle le lien vers l'annonce originale — l'adresse est localisée automatiquement, et un score qualité est calculé."
+    a: "Depuis l'accueil, clique sur \"Ajouter une annonce\". Recopie les infos et colle le lien vers l'annonce originale — l'adresse est localisée automatiquement."
   },
   {
     q: "Le site va-t-il chercher les annonces tout seul ?",
@@ -21,8 +21,8 @@ const FAQ = [
     a: "Il indique si un logement de N-1 chambres a un espace (salon, pièce supplémentaire) pouvant accueillir un colocataire de plus, selon les infos que tu as renseignées."
   },
   {
-    q: "Comment fonctionne le score qualité ?",
-    a: "Calculé automatiquement à partir du prix par rapport au marché local, du type de logement, des transports, du DPE, du quartier et de la qualité de l'annonce elle-même. Clique sur le score pour voir le détail."
+    q: "Puis-je chercher une chambre pour moi seul ?",
+    a: "Oui. Sur l'accueil, choisis \"Seul(e)\" : le site montre les chambres à louer et les colocations déjà formées, avec le loyer que tu paierais toi."
   },
   {
     q: "Puis-je retirer un favori partagé dans un groupe ?",
