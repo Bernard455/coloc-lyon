@@ -8,7 +8,7 @@ import { canShareInGroup } from "@/lib/listingVisibility";
 
 export const dynamic = "force-dynamic";
 
-const shareSchema = z.object({ listingId: z.string(), note: z.string().optional() });
+const shareSchema = z.object({ listingId: z.string().min(1).max(100), note: z.string().max(500).optional() });
 const unshareSchema = z.object({ listingId: z.string() });
 
 async function requireMembership(groupId: string, userId: string) {
@@ -28,7 +28,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const membership = await requireMembership(params.id, userId);
   if (!membership) return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
 
-  const { listingId, note } = shareSchema.parse(await req.json());
+  const parsed = shareSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
+  const { listingId, note } = parsed.data;
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
     select: { status: true, createdById: true, publicAt: true, exclusiveGroupId: true }
@@ -61,7 +63,9 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
   const membership = await requireMembership(params.id, userId);
   if (!membership) return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
 
-  const { listingId } = unshareSchema.parse(await req.json());
+  const parsed = unshareSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
+  const { listingId } = parsed.data;
 
   await prisma.favorite.deleteMany({ where: { groupId: params.id, listingId } });
   return NextResponse.json({ removed: true });

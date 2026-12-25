@@ -11,6 +11,11 @@ export function displayName(person: PersonName): string {
   return person.name?.trim() || person.email.split("@")[0];
 }
 
+/** Garde seulement le début de l'adresse, utile quand la personne n'a pas de nom. */
+export function hideEmail<T extends { email: string }>(person: T): T {
+  return { ...person, email: person.email.split("@")[0] };
+}
+
 export function initials(person: PersonName): string {
   const words = displayName(person).split(/[\s._-]+/).filter(Boolean);
   return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();

@@ -7,7 +7,7 @@ import { favoriteListingView, listingPageAccess } from "@/lib/listingPermissions
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ listingId: z.string(), note: z.string().optional() });
+const bodySchema = z.object({ listingId: z.string().min(1).max(100), note: z.string().max(500).optional() });
 
 /**
  * Favoris strictement personnels (groupId toujours null). Le partage vers
@@ -35,7 +35,9 @@ export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
-  const { listingId, note } = bodySchema.parse(await req.json());
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
+  const { listingId, note } = parsed.data;
 
   const existing = await prisma.favorite.findFirst({ where: { userId, listingId, groupId: null } });
   if (existing) {

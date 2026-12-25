@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShareListingButton } from "./ShareListingButton";
 import type { ListingDTO } from "@/types/listing";
 import { getPresentAmenities } from "@/lib/amenities";
+import { isOptimizable } from "@/lib/listingPhotos";
 import { rentCaption, roomVerdict, surfacePerPerson } from "@/lib/groupRent";
 
 const PROPERTY_TYPE_LABELS: Record<ListingDTO["propertyType"], string> = {
@@ -59,6 +60,7 @@ export function ListingCard({
           {listing.mainPhotoUrl ? (
             <Image
               src={listing.mainPhotoUrl}
+              unoptimized={!isOptimizable(listing.mainPhotoUrl)}
               alt=""
               fill
               className="object-cover transition duration-500 motion-safe:group-hover:scale-105"

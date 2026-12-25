@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decodeJpeg, isStoredPhoto, MAX_PHOTO_BYTES, MAX_PHOTOS, newPhotosSchema, photoCountError } from "./listingPhotos";
+import { decodeJpeg, isOptimizable, isStoredPhoto, MAX_PHOTO_BYTES, MAX_PHOTOS, newPhotosSchema, photoCountError } from "./listingPhotos";
 
 const jpeg = (size: number) => {
   const b = Buffer.alloc(size, 1);
@@ -35,5 +35,16 @@ describe("photos d'annonce", () => {
     expect(isStoredPhoto(url, undefined)).toBe(false);
     expect(isStoredPhoto("https://exemple.fr/annonces/production/x.jpg", "production")).toBe(false);
     expect(isStoredPhoto("pas une url", "production")).toBe(false);
+  });
+});
+
+describe("optimiseur d'images", () => {
+  it("n'accepte que nos photos", () => {
+    const host = "abc.public.blob.vercel-storage.com";
+    expect(isOptimizable(`https://${host}/annonces/production/a.jpg`, host)).toBe(true);
+    for (const url of [`http://${host}/annonces/a.jpg`, `https://${host}/autre/a.svg`, "https://xyz.public.blob.vercel-storage.com/annonces/a.jpg", "https://pirate.fr/a.avif", "x"]) {
+      expect(isOptimizable(url, host), url).toBe(false);
+    }
+    expect(isOptimizable(`https://${host}/annonces/a.jpg`, undefined)).toBe(false);
   });
 });

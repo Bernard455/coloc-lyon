@@ -40,6 +40,20 @@ export function photoCountError(total: number, before: number | null = null, max
   return null;
 }
 
+/**
+ * Vrai si l'image vient de notre stockage : seules nos photos, déjà contrôlées,
+ * passent par l'optimiseur du serveur (voir next.config.js). Les autres sont
+ * affichées telles quelles par le navigateur.
+ */
+export function isOptimizable(url: string, host = process.env.PHOTO_HOST): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname === host && parsed.pathname.startsWith("/annonces/");
+  } catch {
+    return false;
+  }
+}
+
 /** Dossier de cet environnement : le site local ne touche jamais aux photos de la production. */
 export function photoFolder(vercelEnv: string | undefined): string {
   return `annonces/${vercelEnv ?? "local"}/`;

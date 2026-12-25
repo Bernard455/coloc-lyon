@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-25 : tsc propre, **230 tests / 30 fichiers** verts.
+- État de référence au 2026-12-25 : tsc propre, **237 tests / 33 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -78,6 +78,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - `ADMIN_EMAILS` reste toujours prioritaire (filet de sécurité).
 - Entrées validées avec `zod` via `safeParse` → **400**, jamais 500.
 - `/api/cron/sync` n'est protégée que si `CRON_SECRET` est définie.
+- Limites contre les robots : `src/lib/rateLimit.ts` (mémoire) et `src/lib/contactForm.ts` (base). JSON dans une balise `<script>` : toujours `jsonForScript()`. En-têtes de sécurité et `PHOTO_HOST` (seul hôte optimisé) : `next.config.js`.
 
 ## 7. Produit et juridique
 

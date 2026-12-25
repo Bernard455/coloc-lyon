@@ -15,6 +15,7 @@ const MOTIFS = [
 ];
 
 export default function ContactPage() {
+  const [error, setError] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -29,12 +30,19 @@ export default function ContactPage() {
           lastName: form.get("lastName"),
           email: form.get("email"),
           subject: form.get("subject"),
-          message: form.get("message")
+          message: form.get("message"),
+          website: form.get("website") || undefined
         })
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? "");
+        setStatus("error");
+        return;
+      }
       setStatus("sent");
     } catch {
+      setError("");
       setStatus("error");
     }
   }
@@ -62,11 +70,11 @@ export default function ContactPage() {
         <div className="grid grid-cols-2 gap-4">
           <label className="text-sm font-medium">
             Prénom *
-            <input name="firstName" required className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input name="firstName" required maxLength={80} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
           </label>
           <label className="text-sm font-medium">
             Nom *
-            <input name="lastName" required className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input name="lastName" required maxLength={80} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
           </label>
         </div>
 
@@ -85,15 +93,20 @@ export default function ContactPage() {
 
         <label className="block text-sm font-medium">
           Message *
-          <textarea name="message" required rows={5} minLength={10} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+          <textarea name="message" required rows={5} minLength={10} maxLength={5000} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
         </label>
+
+        {/* Champ piège pour les robots : invisible et ignoré au clavier. */}
+        <div className="hidden" aria-hidden="true">
+          <label>Ne pas remplir <input name="website" tabIndex={-1} autoComplete="off" /></label>
+        </div>
 
         <p className="text-xs text-gray-400">
           En envoyant ce message, tu acceptes notre{" "}
           <a href="/confidentialite" className="underline">politique de confidentialité</a>.
         </p>
 
-        {status === "error" && <p className="text-sm text-red-600">Une erreur est survenue, réessaie dans un instant.</p>}
+        {status === "error" && <p role="alert" className="text-sm text-red-600">{error || "Une erreur est survenue, réessaie dans un instant."}</p>}
 
         <button type="submit" disabled={status === "sending"} className="btn-primary w-full disabled:opacity-60">
           {status === "sending" ? "Envoi…" : "Envoyer"}

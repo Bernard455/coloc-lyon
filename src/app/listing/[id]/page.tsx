@@ -2,6 +2,7 @@ import { getPopularityInfo } from "@/lib/popularity";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { jsonForScript } from "@/lib/safeJson";
 import { ShareListingButton } from "@/components/ShareListingButton";
 import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
@@ -10,6 +11,7 @@ import { parsePeople, personalRentEuros, rentSharers, surfacePerPerson } from "@
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { freshnessNotice } from "@/lib/listingFreshness";
 import { isListingPublic, visibilityNotice } from "@/lib/listingVisibility";
+import { isOptimizable } from "@/lib/listingPhotos";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
 
 // Lit la base et la session à chaque requête (visibilité selon la personne connectée).
@@ -92,7 +94,7 @@ export default async function ListingDetailPage({
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(jsonLd) }} />
     <main className="mx-auto max-w-5xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">
         ← Retour aux résultats
@@ -115,7 +117,7 @@ export default async function ListingDetailPage({
       <div className="mb-6 grid grid-cols-2 gap-2 overflow-hidden rounded-xl2 sm:grid-cols-4">
         {(listing.photos.length ? listing.photos : [{ url: "", id: "placeholder" }]).map((photo, i) => (
           <div key={photo.id} className={`relative aspect-square bg-gray-100 dark:bg-gray-800 ${i === 0 ? "col-span-2 row-span-2 sm:col-span-2" : ""}`}>
-            {photo.url && <Image src={photo.url} alt={listing.title} fill className="object-cover" />}
+            {photo.url && <Image src={photo.url} unoptimized={!isOptimizable(photo.url)} alt={listing.title} fill className="object-cover" />}
           </div>
         ))}
       </div>

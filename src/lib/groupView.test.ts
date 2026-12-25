@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { displayName, initials, inviteLink, readInviteCode, sortSelection } from "./groupView";
+import { displayName, hideEmail, initials, inviteLink, readInviteCode, sortSelection } from "./groupView";
 
 describe("groupView", () => {
   it("n'affiche jamais l'email complet", () => {
     expect(displayName({ name: null, email: "lea.martin@exemple.fr" })).toBe("lea.martin");
+    expect(hideEmail({ id: "u", email: "lea.martin@exemple.fr" })).toEqual({ id: "u", email: "lea.martin" });
     expect(initials({ name: null, email: "lea.martin@exemple.fr" })).toBe("LM");
     expect(initials({ name: "Paul", email: "p@x.fr" })).toBe("P");
   });

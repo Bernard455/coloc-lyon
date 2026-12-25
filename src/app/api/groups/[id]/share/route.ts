@@ -5,10 +5,11 @@ import { getCurrentUserId } from "@/lib/auth-helpers";
 import { getCurrentActor } from "@/lib/adminAuth";
 import { listingPageAccess } from "@/lib/listingPermissions";
 import { canShareInGroup } from "@/lib/listingVisibility";
+import { displayName } from "@/lib/groupView";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ listingId: z.string(), note: z.string().optional() });
+const bodySchema = z.object({ listingId: z.string().min(1).max(100), note: z.string().max(500).optional() });
 
 async function requireMembership(groupId: string, userId: string) {
   return prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } } });
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const membership = await requireMembership(params.id, userId);
   if (!membership) return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
 
-  const { listingId, note } = bodySchema.parse(await req.json());
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
+  const { listingId, note } = parsed.data;
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
     select: { status: true, createdById: true, publicAt: true, exclusiveGroupId: true }
@@ -48,7 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({
       shared: false,
       alreadyShared: true,
-      sharedBy: existing.user.name || existing.user.email
+      sharedBy: displayName(existing.user)
     });
   }
 
@@ -68,7 +71,9 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
   const membership = await requireMembership(params.id, userId);
   if (!membership) return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
 
-  const { listingId } = z.object({ listingId: z.string() }).parse(await req.json());
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
+  const { listingId } = parsed.data;
 
   await prisma.favorite.deleteMany({ where: { groupId: params.id, listingId } });
   return NextResponse.json({ removed: true });

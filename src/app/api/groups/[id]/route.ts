@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/auth-helpers";
 import { getCurrentActor } from "@/lib/adminAuth";
 import { favoriteListingView } from "@/lib/listingPermissions";
+import { hideEmail } from "@/lib/groupView";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,9 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   return NextResponse.json({
     group: {
       ...group,
-      favorites: group.favorites.map((f) => ({ ...f, ...favoriteListingView(actor, f.listing) }))
+      // Les membres ne voient pas l'adresse email complète des autres.
+      members: group.members.map((m) => ({ ...m, user: hideEmail(m.user) })),
+      favorites: group.favorites.map((f) => ({ ...f, user: hideEmail(f.user), ...favoriteListingView(actor, f.listing) }))
     }
   });
 }
