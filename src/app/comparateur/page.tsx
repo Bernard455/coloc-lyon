@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { parsePeople, personalRentEuros, surfacePerPerson } from "@/lib/groupRent";
+import { readComparedIds } from "@/lib/comparison";
+import { parsePeople, parsePositiveNumber, personalRentEuros, roomVerdict, surfacePerPerson } from "@/lib/groupRent";
 import type { ListingDTO } from "@/types/listing";
 
-type ComparedListing = ListingDTO & { available: boolean; surfaceEach: number | null };
+type ComparedListing = ListingDTO & { available: boolean; surfaceEach: number | null; rooms: string | null };
 
 const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = [
   { label: "Prix total", get: (l) => `${l.totalRentEuros} €/mois` },
@@ -12,7 +13,7 @@ const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = 
   { label: "Surface", get: (l) => (l.surfaceM2 ? `${l.surfaceM2} m²` : "—") },
   { label: "Surface / personne", get: (l) => (l.surfaceEach !== null ? `${l.surfaceEach} m²` : "—") },
   { label: "Chambres", get: (l) => l.numberOfRooms },
-  { label: "4e coloc", get: (l) => (l.fourthRoomStatus === "COMPATIBLE" ? "✅" : l.fourthRoomStatus === "NOT_COMPATIBLE" ? "❌" : "❓") },
+  { label: "Une chambre pour chacun ?", get: (l) => l.rooms ?? "—" },
   { label: "DPE", get: (l) => l.dpeRating ?? "—" },
   { label: "Métro", get: (l) => (l.distanceMetroM !== null ? `${l.distanceMetroM} m` : "—") },
   { label: "Quartier", get: (l) => l.neighborhood ?? "—" }
@@ -28,10 +29,8 @@ export default function ComparatorPage() {
   const [missingCount, setMissingCount] = useState(0);
 
   useEffect(() => {
-    // Dans une vraie implémentation, cette page lit les IDs sélectionnés
-    // (query string ou état partagé) puis fetch /api/listings?ids=...
     const params = new URLSearchParams(window.location.search);
-    const ids = params.get("ids")?.split(",").filter(Boolean) ?? [];
+    const ids = readComparedIds(params.get("ids"));
     if (ids.length === 0) return;
     Promise.all(
       ids.map((id) =>
@@ -48,6 +47,8 @@ export default function ComparatorPage() {
           ...r.listing,
           pricePerPersonEuros: personalRentEuros({ ...r.listing, totalRent: Math.round(r.listing.totalRentEuros * 100) }, people),
           surfaceEach: surfacePerPerson(r.listing, people),
+          // Sans taille de groupe dans l'adresse, on ne peut pas répondre.
+          rooms: parsePositiveNumber(params.get("colocs")) ? roomVerdict(r.listing, people) : null,
           available: r.available !== false
         });
       }
@@ -78,9 +79,9 @@ export default function ComparatorPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-gray-800">
-                <th className="p-3 text-left text-gray-400"></th>
+                <th className="sticky -left-px bg-white p-3 dark:bg-surface-dark"></th>
                 {listings.map((l) => (
-                  <th key={l.id} className={`p-3 text-left font-semibold ${l.available ? "" : "text-gray-400"}`}>
+                  <th key={l.id} className={`min-w-[150px] p-3 text-left align-top font-semibold ${l.available ? "" : "text-gray-400"}`}>
                     <a href={`/listing/${l.id}`} className="hover:underline">{l.title}</a>
                     {!l.available && <span className="badge-warning ml-2 badge">Plus disponible</span>}
                   </th>
@@ -90,9 +91,9 @@ export default function ComparatorPage() {
             <tbody>
               {ROWS.map((row) => (
                 <tr key={row.label} className="border-b border-gray-50 dark:border-gray-900">
-                  <td className="p-3 font-medium text-gray-500">{row.label}</td>
+                  <th scope="row" className="sticky -left-px w-32 bg-white p-3 text-left font-medium text-gray-500 dark:bg-surface-dark">{row.label}</th>
                   {listings.map((l) => (
-                    <td key={l.id} className="p-3">{row.get(l)}</td>
+                    <td key={l.id} className="p-3 align-top">{row.get(l)}</td>
                   ))}
                 </tr>
               ))}

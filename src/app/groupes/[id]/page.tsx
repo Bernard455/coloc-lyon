@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HouseIllustration } from "@/components/HouseIllustration";
 import { ListingCard } from "@/components/ListingCard";
 import { SiteHeader } from "@/components/SiteHeader";
+import { COMPARE_FULL, MAX_COMPARED, toggleCompared } from "@/lib/comparison";
 import { displayName, initials, inviteLink, SELECTION_SORT_LABELS, sortSelection, type SelectionSort } from "@/lib/groupView";
 import { listingToDTO } from "@/lib/listingDTO";
 import { visibilityNotice } from "@/lib/listingVisibility";
@@ -108,7 +109,8 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
   const cheapest = sortSelection(items, "price").find((i) => i.listing && i.available)?.listing ?? null;
 
   function toggleCompare(id: string) {
-    setCompared((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]));
+    const next = toggleCompared(compared.map((c) => ({ id: c })), { id });
+    if (next) setCompared(next.map((c) => c.id));
   }
 
   return (
@@ -206,8 +208,8 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
 
         {compared.length > 0 && (
           <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl2 bg-ink px-6 py-4 text-white shadow-search">
-            <p role="status" className="font-semibold">{compared.length === 1 ? "Choisis un deuxième logement" : "Deux logements choisis"}</p>
-            {compared.length === 2 && <Link href={`/comparateur?ids=${compared.join(",")}&colocs=${count}`} className="btn-accent">Comparer</Link>}
+            <p role="status" className="font-semibold">{compared.length === 1 ? "Choisis un deuxième logement" : compared.length === MAX_COMPARED ? COMPARE_FULL : `${compared.length} logements choisis`}</p>
+            {compared.length > 1 && <Link href={`/comparateur?ids=${compared.join(",")}&colocs=${count}`} className="btn-accent">Comparer</Link>}
           </div>
         )}
       </main>

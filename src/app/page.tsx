@@ -12,7 +12,7 @@ import { Filters } from "@/components/Filters";
 import { ListingCard } from "@/components/ListingCard";
 import { Toast, type ToastState } from "@/components/Toast";
 import { ALL_FRANCE, expandSelection, toggleOption, type CitySelection } from "@/lib/citySearch";
-import { compareListings } from "@/lib/groupRent";
+import { COMPARE_FULL, MAX_COMPARED, summarizeComparison, toggleCompared } from "@/lib/comparison";
 import { parseSearchQuery, mergeIntentIntoFilters } from "@/lib/nlpSearch";
 import { ALL_ROOM_COUNTS, DEFAULT_FILTERS, defaultRoomsForGroupSize, defaultTypesForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
 
@@ -75,7 +75,7 @@ export default function HomePage() {
           setResult(data);
           setFailed(false);
           // Les logements comparés gardent un loyer à jour, ou disparaissent avec les résultats.
-          setCompared((prev) => data.listings.filter((l) => prev.some((p) => p.id === l.id)));
+          setCompared((prev) => prev.flatMap((p) => data.listings.find((l) => l.id === p.id) ?? []));
         })
         .catch(() => {
           if (!controller.signal.aborted) setFailed(true);
@@ -164,11 +164,11 @@ export default function HomePage() {
     }
   };
 
-  // Deux logements au maximum : le troisième choisi remplace le plus ancien.
-  const toggleCompare = (listing: ListingDTO) =>
-    setCompared((prev) =>
-      prev.some((l) => l.id === listing.id) ? prev.filter((l) => l.id !== listing.id) : [...prev, listing].slice(-2)
-    );
+  const toggleCompare = (listing: ListingDTO) => {
+    // Sélection pleine : la barre de comparaison l'explique déjà.
+    const next = toggleCompared(compared, listing);
+    if (next) setCompared(next);
+  };
 
   const alone = filters.groupSize === 1;
   const listings = result?.listings ?? [];
@@ -190,7 +190,7 @@ export default function HomePage() {
         ? "Essaie une autre ville ou moins de filtres."
         : "Essaie une autre ville, un autre nombre de colocataires ou moins de filtres.";
   const others = failed || !result ? 0 : result.otherCount;
-  const comparison = compared.length === 2 ? compareListings(compared[0], compared[1], filters.groupSize) : null;
+  const comparison = summarizeComparison(compared, filters.groupSize);
 
   return (
     <>
@@ -225,7 +225,7 @@ export default function HomePage() {
             <div>
               <h2 aria-live="polite" className="title-display text-[34px] leading-tight">{title}</h2>
               {listings.length > 1 && view === "list" && (
-                <p className="mt-1 text-ink-muted dark:text-gray-400">Choisis deux logements pour les comparer.</p>
+                <p className="mt-1 text-ink-muted dark:text-gray-400">Choisis de 2 à {MAX_COMPARED} logements pour les comparer.</p>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -290,6 +290,7 @@ export default function HomePage() {
               <div className="min-w-0 flex-1 basis-72">
                 <p className="font-display text-xl font-bold leading-snug sm:text-2xl">{comparison.title}</p>
                 <p className="mt-1">{comparison.detail}</p>
+                {compared.length === MAX_COMPARED && <p className="mt-1 font-semibold">{COMPARE_FULL}.</p>}
               </div>
               <Link
                 href={`/comparateur?ids=${compared.map((l) => l.id).join(",")}&colocs=${filters.groupSize}`}
