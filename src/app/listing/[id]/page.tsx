@@ -112,7 +112,7 @@ export default async function ListingDetailPage({
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-2 overflow-hidden rounded-xl2 sm:grid-cols-4">
-        {(listing.photos.length ? listing.photos : [{ url: "", id: "placeholder" }]).slice(0, 4).map((photo, i) => (
+        {(listing.photos.length ? listing.photos : [{ url: "", id: "placeholder" }]).map((photo, i) => (
           <div key={photo.id} className={`relative aspect-square bg-gray-100 dark:bg-gray-800 ${i === 0 ? "col-span-2 row-span-2 sm:col-span-2" : ""}`}>
             {photo.url && <Image src={photo.url} alt={listing.title} fill className="object-cover" />}
           </div>

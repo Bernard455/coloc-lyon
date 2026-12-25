@@ -4,6 +4,7 @@
  * suppression sont dans photoStorage.ts.
  */
 import { z } from "zod";
+import { HASH_PATTERN } from "@/lib/photoHash";
 
 export const MIN_PHOTOS = 1;
 export const MAX_PHOTOS = 5;
@@ -16,8 +17,10 @@ const MAX_BASE64_LENGTH = Math.ceil(MAX_PHOTO_BYTES / 3) * 4;
 
 /** Photos ajoutées dans le formulaire : images JPEG en base64. */
 export const newPhotosSchema = z.object({
-  newPhotos: z.array(z.string().min(1).max(MAX_BASE64_LENGTH).regex(/^[A-Za-z0-9+/]+={0,2}$/)).max(MAX_PHOTOS).default([])
-});
+  newPhotos: z.array(z.string().min(1).max(MAX_BASE64_LENGTH).regex(/^[A-Za-z0-9+/]+={0,2}$/)).max(MAX_PHOTOS).default([]),
+  /** Empreinte de chaque nouvelle photo, dans le même ordre ; sert à repérer les doublons. */
+  photoHashes: z.array(z.string().regex(HASH_PATTERN)).max(MAX_PHOTOS).default([])
+}).refine((p) => p.photoHashes.length === 0 || p.photoHashes.length === p.newPhotos.length, "Empreintes incomplètes");
 
 /** Contenu JPEG, ou null : on vérifie le début du fichier, pas le nom ni le type annoncé. */
 export function decodeJpeg(base64: string): Buffer | null {
@@ -30,10 +33,10 @@ export function decodeJpeg(base64: string): Buffer | null {
  * Message d'erreur si le nombre de photos ne va pas, sinon null. Une ancienne
  * annonce sans photo (before = 0) reste modifiable.
  */
-export function photoCountError(total: number, before: number | null = null): string | null {
+export function photoCountError(total: number, before: number | null = null, max = MAX_PHOTOS): string | null {
   if (total < MIN_PHOTOS && before !== 0) return "Ajoute au moins une photo du logement.";
   // Une annonce déjà plus fournie (synchronisation) n'est pas bloquée.
-  if (total > Math.max(MAX_PHOTOS, before ?? 0)) return `${MAX_PHOTOS} photos au maximum.`;
+  if (total > Math.max(max, before ?? 0)) return `${max} photos au maximum.`;
   return null;
 }
 

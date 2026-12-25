@@ -1,6 +1,7 @@
 /** Envoi et suppression des photos d'annonce dans Vercel Blob (serveur uniquement). */
 import { del, put } from "@vercel/blob";
 import { decodeJpeg, isStoredPhoto, photoCountError, photoFolder } from "@/lib/listingPhotos";
+import { photoFileName } from "@/lib/photoHash";
 import type { ServiceResult } from "@/lib/listingService";
 
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
@@ -26,11 +27,11 @@ export async function removeStoredPhotos(urls: string[]): Promise<void> {
  * d'inutile ne reste dans le stockage.
  */
 export async function saveWithPhotos<T>(
-  options: { kept: string[]; added: string[]; before?: string[] },
+  options: { kept: string[]; added: string[]; hashes?: string[]; before?: string[]; max?: number },
   save: (photos: string[]) => Promise<ServiceResult<T>>
 ): Promise<ServiceResult<T>> {
-  const { kept, added, before } = options;
-  const countError = photoCountError(kept.length + added.length, before ? before.length : null);
+  const { kept, added, hashes = [], before, max } = options;
+  const countError = photoCountError(kept.length + added.length, before ? before.length : null, max);
   if (countError) return { ok: false, status: 400, error: countError };
 
   const images = added.map(decodeJpeg);
@@ -40,8 +41,8 @@ export async function saveWithPhotos<T>(
   }
 
   const uploads = await Promise.allSettled(
-    images.map((image) =>
-      put(`${photoFolder(process.env.VERCEL_ENV)}photo.jpg`, image as Buffer, {
+    images.map((image, i) =>
+      put(`${photoFolder(process.env.VERCEL_ENV)}${photoFileName(hashes[i])}`, image as Buffer, {
         access: "public",
         addRandomSuffix: true,
         contentType: "image/jpeg",

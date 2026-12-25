@@ -92,10 +92,7 @@ export async function POST(req: NextRequest) {
   if (!uploaded.success) return NextResponse.json({ error: "Une des photos n'est pas valide." }, { status: 400 });
 
   const actor = await getCurrentActor();
-  const saved = await saveWithPhotos({ kept: parsed.data.photos, added: uploaded.data.newPhotos }, async (photos) => ({
-    ok: true,
-    value: await createListing({ ...parsed.data, photos }, actor)
-  }));
+  const saved = await saveWithPhotos({ kept: parsed.data.photos, added: uploaded.data.newPhotos, hashes: uploaded.data.photoHashes }, (photos) => createListing({ ...parsed.data, photos }, actor));
   if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
   return NextResponse.json({ listing: saved.value }, { status: 201 });
 }

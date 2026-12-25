@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { extractListingUrl, parseListingText, sourceFromUrl } from "./listingTextParser";
+import { extractListingUrl, parseListingText, readListing, sourceFromUrl } from "./listingTextParser";
 
 const LEBONCOIN = `Grand T4 lumineux proche métro Guillotière
 1 550 € charges comprises
@@ -147,6 +147,13 @@ Honoraires : 1 135.01 € TTC`);
 
   it("retire un téléphone placé dans le titre", () => {
     expect(parseListingText("", "Bel appartement calme 06.12.34.56.78").title).toBe("Bel appartement calme");
+  });
+
+  it("ne prend ni référence ni menu pour titre, et préfère le nom recopié", () => {
+    const text = "Se connecter\nREF : 45BLANCHET\nAppartement meublé quartier Blanchet\n64 m²";
+    expect(parseListingText("", text).title).toBe("Appartement meublé quartier Blanchet");
+    expect(readListing("", text, undefined, "GRAND T3 PLACE BLANCHET").parsed.title).toBe("Grand T3 place blanchet");
+    expect(readListing("", text, undefined, "REF : 45BLANCHET").parsed.title).toBe("Appartement meublé quartier Blanchet");
   });
 
   it("supporte un texte vide", () => {

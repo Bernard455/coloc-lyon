@@ -5,26 +5,22 @@ import { useEffect, useRef, useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { ShareToGroups } from "@/components/ShareToGroups";
+import { ExistingListingPanel, type ExistingListingInfo } from "@/components/ExistingListingPanel";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SOURCE_LABELS } from "@/lib/listingInput";
 import { VisibilityPicker, type VisibilityChoice } from "@/components/VisibilityPicker";
+import { titleProblem } from "@/lib/listingTitle";
 import { extractListingUrl, readListing, type ParsedListing } from "@/lib/listingTextParser";
-import { NO_TRUST, siteOf, type Readings, type SiteTrust, type UsedMethods } from "@/lib/siteLearning";
-
-interface Existing {
-  id: string;
-  title: string;
-  sameLink: boolean;
-}
+import { NO_TRUST, type Readings, type SiteTrust, type UsedMethods } from "@/lib/siteLearning";
 
 function toSuggested({ totalRentEuros, ...parsed }: ParsedListing): Partial<ListingFormInitial> {
   return { ...parsed, totalRent: totalRentEuros !== undefined ? Math.round(totalRentEuros * 100) : undefined };
 }
 
-/** Ce que les annonces déjà publiées ont appris sur ce site ; sans réponse, lecture stricte. */
-async function fetchTrust(url: string): Promise<SiteTrust> {
-  const res = await fetch(`/api/listing-hints?site=${encodeURIComponent(siteOf(url) ?? "")}`).catch(() => null);
-  return (res?.ok ? await res.json().catch(() => null) : null) ?? NO_TRUST;
+/** Ce que le site a appris, et l'annonce déjà présente pour ce lien ; sans réponse, lecture stricte. */
+async function fetchHints(url: string): Promise<{ trust: SiteTrust; existing: ExistingListingInfo | null }> {
+  const res = await fetch(`/api/listing-hints?url=${encodeURIComponent(url)}`).catch(() => null);
+  return (res?.ok ? await res.json().catch(() => null) : null) ?? { trust: NO_TRUST, existing: null };
 }
 
 /** Ce qui a été lu avec certitude, et ce que la personne doit remplir elle-même. */
@@ -47,14 +43,15 @@ function readSummary(p: ParsedListing): { found: string[]; missing: string[] } {
 export default function AddListingPage() {
   const { status } = useSession();
   const [link, setLink] = useState("");
+  const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<ParsedListing | null>(null);
   const [version, setVersion] = useState(0); // recrée le formulaire avec les nouvelles valeurs
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [existing, setExisting] = useState<Existing | null>(null);
+  const [existing, setExisting] = useState<{ info: ExistingListingInfo; sourceUrl: string } | null>(null);
   const [pending, setPending] = useState<Record<string, unknown> | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ id: string; title: string; audience: VisibilityChoice } | null>(null);
+  const [created, setCreated] = useState<{ id: string; title: string; status: string; publicAt: string | null; audience: VisibilityChoice } | null>(null);
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [audience, setAudience] = useState<VisibilityChoice>({ visibility: "PUBLIC" });
   const [reading, setReading] = useState<{ readings: Readings; used: UsedMethods; count: number } | null>(null);
@@ -87,24 +84,35 @@ export default function AddListingPage() {
       setLinkError("Colle le lien complet de l'annonce, il commence par https://");
       return;
     }
+    const problem = titleProblem(name);
+    if (problem) {
+      setLinkError(problem);
+      return;
+    }
     setLinkError(null);
     setExisting(null);
+    setPending(null);
     setFilling(true);
-    const trust = await fetchTrust(url);
+    const { trust, existing: already } = await fetchHints(url);
     setFilling(false);
-    const { parsed: result, readings, used } = readListing(link, text, trust);
+    if (already) {
+      setParsed(null);
+      setExisting({ info: already, sourceUrl: url });
+      return;
+    }
+    const { parsed: result, readings, used } = readListing(link, text, trust, name);
     setReading({ readings, used, count: trust.count });
     setParsed(result);
     setVersion((v) => v + 1);
   }
 
-  async function create(payload: Record<string, unknown>, confirmDuplicate = false): Promise<string | null> {
+  async function create(payload: Record<string, unknown>, confirmDifferent = false): Promise<string | null> {
     setExisting(null);
     setPublishError(null);
-    const res = await fetch("/api/listings", { method: "POST", body: JSON.stringify({ ...payload, ...audience, reading: reading ? { readings: reading.readings, used: reading.used } : undefined, confirmDuplicate }) });
+    const res = await fetch("/api/listings", { method: "POST", body: JSON.stringify({ ...payload, ...audience, reading: reading ? { readings: reading.readings, used: reading.used } : undefined, ...(confirmDifferent ? { confirmDifferent } : {}) }) });
     const data = await res.json().catch(() => null);
     if (res.status === 409 && data?.existing) {
-      setExisting(data.existing);
+      setExisting({ info: data.existing, sourceUrl: String(payload.sourceUrl) });
       setPending(payload);
       return null;
     }
@@ -116,10 +124,14 @@ export default function AddListingPage() {
 
   const summary = readSummary(parsed ?? {});
   const learned = Object.values(reading?.used ?? {}).some((method) => method !== "sure");
-  const reservedGroup = created?.audience.groupId ? groups.find((g) => g.id === created.audience.groupId) : undefined;
+  const review = created?.status === "PENDING_REVIEW";
+  const reservedGroup = !review && created?.audience.groupId ? groups.find((g) => g.id === created.audience.groupId) : undefined;
 
   function restart() {
     setLink("");
+    setName("");
+    setExisting(null);
+    setPending(null);
     setText("");
     setParsed(null);
     setCreated(null);
@@ -129,7 +141,7 @@ export default function AddListingPage() {
     <>
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
-        <h1 className="title-display text-4xl">{created ? created.audience.visibility === "PUBLIC" ? "C'est en ligne, merci !" : "C'est envoyé à ton groupe !" : "Ajouter un logement"}</h1>
+        <h1 className="title-display text-4xl">{review ? "Merci, l'équipe vérifie" : created ? created.audience.visibility === "PUBLIC" ? "C'est en ligne, merci !" : "C'est envoyé à ton groupe !" : "Ajouter un logement"}</h1>
 
         {status === "loading" && <p className="mt-4 text-ink-muted">Chargement…</p>}
 
@@ -145,13 +157,15 @@ export default function AddListingPage() {
         {status === "authenticated" && created && (
           <div className="mt-6 space-y-6">
             <div className="rounded-xl2 bg-brand-50 p-7 text-ink">
-              {reservedGroup ? (
+              {review ? (
+                <p className="text-lg">« {created.title} » ressemble à une annonce du site. L'équipe regarde si c'est bien un autre logement, puis la met en ligne. Tu la retrouves dans « Mes annonces ».</p>
+              ) : reservedGroup ? (
                 <>
                   <p className="text-lg">
                     « {created.title} » est dans la sélection de {reservedGroup.name}.{" "}
-                    {created.audience.visibility === "GROUP_FIRST" ? "Tout le monde le verra dans 24 h." : "Seul ton groupe le voit."}
+                    {created.publicAt ? "Tout le monde le verra dans 24 h." : "Un autre membre a déjà ajouté ce logement et le publiera avant toi, donc ton annonce reste dans ton groupe."}
                   </p>
-                  <p className="mt-2 text-ink-muted">D'ici là, il n'apparaît pas dans la recherche. Tu peux le montrer à tout le monde depuis « Mes annonces ».</p>
+                  {created.publicAt && <p className="mt-2 text-ink-muted">D'ici là, il n'apparaît pas dans la recherche. Tu peux le montrer à tout le monde depuis « Mes annonces ».</p>}
                   <Link href={`/groupes/${reservedGroup.id}`} className="btn-accent mt-5">Voir la sélection du groupe</Link>
                 </>
               ) : (
@@ -185,7 +199,20 @@ export default function AddListingPage() {
                 />
               </label>
               <label className="block font-bold">
-                2. Colle le texte de l'annonce
+                2. Recopie le nom de l'annonce
+                <span className="block font-normal text-ink-muted">
+                  Le grand titre de l'annonce, par exemple « T4 meublé avec balcon, Lyon 7 ». Pas la référence.
+                </span>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  maxLength={200}
+                  className="mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-white px-4 font-normal"
+                />
+              </label>
+              <label className="block font-bold">
+                3. Colle le texte de l'annonce
                 <span className="block font-normal text-ink-muted">
                   Sur la page de l'annonce, sélectionne tout, copie, puis colle ici. Seules les informations sûres sont remplies, tu complètes le reste.
                 </span>
@@ -201,9 +228,11 @@ export default function AddListingPage() {
               <button type="submit" disabled={filling} className="btn-accent w-full disabled:opacity-60 sm:w-auto">{filling ? "Lecture…" : parsed ? "Remplir à nouveau" : "Remplir le formulaire"}</button>
             </form>
 
+            {!parsed && existing && <ExistingListingPanel key={existing.info.id} existing={existing.info} sourceUrl={existing.sourceUrl} />}
+
             {parsed && (
               <section ref={formRef} className="mt-10 scroll-mt-24 animate-rise">
-                <h2 className="title-display text-2xl">3. Vérifie et publie</h2>
+                <h2 className="title-display text-2xl">4. Vérifie et publie</h2>
                 <div role="status" className="mb-6 mt-3 rounded-2xl border-2 border-brand-200 p-4 dark:border-gray-700">
                   {parsed.source && parsed.source !== "OTHER" && <p>Annonce {SOURCE_LABELS[parsed.source]}</p>}
                   {summary.found.length > 0 && <p><strong>Lu dans l'annonce, à vérifier.</strong> {summary.found.join(", ")}</p>}
@@ -217,22 +246,13 @@ export default function AddListingPage() {
                 {publishError && <p role="alert" className="mt-4 text-red-600">{publishError}</p>}
 
                 {existing && (
-                  <div role="alert" className="mt-6 rounded-xl2 bg-ink p-6 text-white">
-                    <p className="text-lg font-bold">
-                      {existing.sameLink ? "Ce logement est déjà sur le site" : "Ce logement ressemble à une annonce déjà présente"}
-                    </p>
-                    <p className="mt-1">« {existing.title} »</p>
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <Link href={`/listing/${existing.id}`} target="_blank" className="btn-outline">Voir l'annonce existante</Link>
-                      {!existing.sameLink && pending && (
-                        <button type="button" onClick={async () => setPublishError(await create(pending, true))} className="btn-outline">C'est un autre logement, publier</button>
-                      )}
-                    </div>
-                    <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
-                      <p className="mb-3 font-semibold">Tu peux la partager à ton groupe directement :</p>
-                      <ShareToGroups listingId={existing.id} />
-                    </div>
-                  </div>
+                  <ExistingListingPanel
+                    key={existing.info.id}
+                    existing={existing.info}
+                    sourceUrl={existing.sourceUrl}
+                    payload={pending}
+                    onDifferent={pending ? async () => setPublishError(await create(pending, true)) : undefined}
+                  />
                 )}
               </section>
             )}

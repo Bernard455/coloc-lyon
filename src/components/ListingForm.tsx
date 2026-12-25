@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PhotoPicker, type PhotoSelection } from "@/components/PhotoPicker";
+import { hashAddedPhoto } from "@/lib/readPhoto";
 import { photoCountError } from "@/lib/listingPhotos";
 import { BIG_CITIES } from "@/lib/citySearch";
 import { LISTING_SOURCES, SOURCE_LABELS } from "@/lib/listingInput";
@@ -150,6 +151,9 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
       return;
     }
 
+    // Empreintes : pour ne pas publier deux fois le même logement.
+    const photoHashes = await Promise.all(photos.added.map(hashAddedPhoto)).catch(() => []);
+
     const payload = {
       title: String(form.get("title")),
       description: String(form.get("description")),
@@ -175,6 +179,7 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
       longitude: position.longitude,
       photos: photos.kept,
       newPhotos: photos.added,
+      photoHashes,
       contactName: String(form.get("contactName") || "") || undefined,
       contactPhone: String(form.get("contactPhone") || "") || undefined,
       contactEmail: String(form.get("contactEmail") || "") || undefined,

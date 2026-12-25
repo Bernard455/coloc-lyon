@@ -1,20 +1,20 @@
 /**
- * Qui voit une annonce, et quand : un membre peut la réserver à son groupe,
- * 24 heures ou sans limite. Publique dès que publicAt est passé ; publicAt
- * nul = réservée au groupe. Logique pure.
+ * Qui voit une annonce, et quand : Comparo est un site de partage, donc un
+ * membre peut seulement donner 24 heures d'avance à son groupe. Publique dès
+ * que publicAt est passé ; publicAt nul = un autre membre a publié le même
+ * logement avant, elle reste dans le groupe (voir listingDuplicates.ts). Logique pure.
  */
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 export const GROUP_FIRST_HOURS = 24;
 
-export const VISIBILITIES = ["GROUP_FIRST", "PUBLIC", "GROUP_ONLY"] as const;
+export const VISIBILITIES = ["GROUP_FIRST", "PUBLIC"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 
 export const VISIBILITY_LABELS: Record<Visibility, { label: string; help: string }> = {
   GROUP_FIRST: { label: "Mon groupe d'abord", help: `Ton groupe a ${GROUP_FIRST_HOURS} h d'avance, puis tout le monde la voit.` },
-  PUBLIC: { label: "Tout le monde", help: "Visible tout de suite sur Comparo." },
-  GROUP_ONLY: { label: "Mon groupe seulement", help: "Elle n'apparaît jamais dans la recherche." }
+  PUBLIC: { label: "Tout le monde", help: "Visible tout de suite sur Comparo." }
 };
 
 /** Absent = tout le monde ; un choix de groupe sans groupe est refusé. */
@@ -27,11 +27,11 @@ export interface VisibilityInfo {
   exclusiveGroupId: string | null;
 }
 
-export function visibilityColumns(visibility: Visibility, groupId: string | undefined, now: Date): { publicAt: Date | null; exclusiveGroupId: string | null } {
+export function visibilityColumns(visibility: Visibility, groupId: string | undefined, now: Date): { publicAt: Date; exclusiveGroupId: string | null } {
   if (visibility === "PUBLIC") return { publicAt: now, exclusiveGroupId: null };
   if (!groupId) throw new Error("Groupe manquant");
   return {
-    publicAt: visibility === "GROUP_ONLY" ? null : new Date(now.getTime() + GROUP_FIRST_HOURS * 60 * 60 * 1000),
+    publicAt: new Date(now.getTime() + GROUP_FIRST_HOURS * 60 * 60 * 1000),
     exclusiveGroupId: groupId
   };
 }

@@ -9,6 +9,7 @@ import { getCurrentActor } from "@/lib/adminAuth";
 import { listingInputSchema } from "@/lib/listingInput";
 import { addListingDecision } from "@/lib/memberListings";
 import { countRecentListings, createListing, findExistingListing } from "@/lib/listingService";
+import { cleanTitle, titleProblem } from "@/lib/listingTitle";
 import { newPhotosSchema } from "@/lib/listingPhotos";
 import { saveWithPhotos } from "@/lib/photoStorage";
 import { publicListingWhere, visibilitySchema } from "@/lib/listingVisibility";
@@ -161,13 +162,14 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros, otherCount: totalInCities - total });
 }
 
-const confirmSchema = z.object({ confirmDuplicate: z.boolean().optional() });
+const differentSchema = z.object({ confirmDifferent: z.literal(true) });
 
 /**
  * POST /api/listings — ajout d'un logement par un membre connecté. L'annonce
  * lui appartient (« Mes annonces ») ; elle est publique ou réservée à un de
- * ses groupes (24 h ou sans limite, voir listingVisibility.ts).
- * 409 = déjà sur le site ; un doublon seulement probable peut être confirmé.
+ * ses groupes pendant 24 h (voir listingVisibility.ts).
+ * 409 = déjà sur le site. Une simple ressemblance peut être contestée : l'annonce
+ * attend alors la vérification de l'équipe.
  */
 export async function POST(req: NextRequest) {
   const actor = await getCurrentActor();
@@ -192,11 +194,15 @@ export async function POST(req: NextRequest) {
   const decision = addListingDecision(actor, await countRecentListings(actor.userId));
   if (!decision.allowed) return NextResponse.json({ error: decision.reason }, { status: 429 });
 
-  const data = parsed.data;
-  const existing = await findExistingListing(data, actor);
-  const confirmed = confirmSchema.safeParse(body).data?.confirmDuplicate === true;
-  if (existing && (existing.sameLink || !confirmed)) {
-    return NextResponse.json({ error: "Ce logement semble déjà être sur le site", existing }, { status: 409 });
+  const problem = titleProblem(parsed.data.title);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  const data = { ...parsed.data, title: cleanTitle(parsed.data.title), photos: [] };
+  const { newPhotos, photoHashes } = uploaded.data;
+
+  const existing = await findExistingListing(data, photoHashes, actor);
+  const contested = existing !== null && existing.reason !== "link" && differentSchema.safeParse(body).success;
+  if (existing && !contested) {
+    return NextResponse.json({ error: "Ce logement est déjà sur le site", existing }, { status: 409 });
   }
 
   // Ce qui a été lu juste ou faux dans le texte collé ; illisible = rien à apprendre.
@@ -204,11 +210,10 @@ export async function POST(req: NextRequest) {
   const grade = reading.success ? gradeReadings(data.sourceUrl, reading.data, data) : null;
 
   // Un membre envoie ses photos : pas d'adresse d'image prise sur un autre site.
-  const saved = await saveWithPhotos({ kept: [], added: uploaded.data.newPhotos }, async (photos) => ({
-    ok: true,
-    value: await createListing({ ...data, photos }, actor, { visibility, groupId, reading: grade })
-  }));
+  const saved = await saveWithPhotos({ kept: [], added: newPhotos, hashes: photoHashes }, (photos) =>
+    createListing({ ...data, photos }, actor, { visibility, groupId, reading: grade, contested })
+  );
   if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
-  const listing = saved.value;
-  return NextResponse.json({ listing: { id: listing.id, title: listing.title } }, { status: 201 });
+  const { id, title, status, publicAt } = saved.value;
+  return NextResponse.json({ listing: { id, title, status, publicAt } }, { status: 201 });
 }

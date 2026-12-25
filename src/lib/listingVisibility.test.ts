@@ -12,9 +12,9 @@ describe("visibilité d'une annonce", () => {
     expect(isListingPublic(l, later(24))).toBe(true);
   });
 
-  it("groupe seulement : jamais publique, même si le groupe est supprimé", () => {
-    const l = visibilityColumns("GROUP_ONLY", "g1", now);
-    expect(isListingPublic({ ...l, exclusiveGroupId: null } as typeof l, later(9999))).toBe(false);
+  it("« groupe seulement » n'existe pas ; un doublon écarté ne devient jamais public", () => {
+    expect(visibilitySchema.safeParse({ visibility: "GROUP_ONLY", groupId: "g1" }).success).toBe(false);
+    expect(isListingPublic({ publicAt: null }, later(9999))).toBe(false);
   });
 
   it("tout le monde : publique tout de suite, sans groupe", () => {
@@ -25,7 +25,7 @@ describe("visibilité d'une annonce", () => {
   it("refuse un choix de groupe sans groupe", () => {
     expect(visibilitySchema.safeParse({ visibility: "GROUP_FIRST" }).success).toBe(false);
     expect(visibilitySchema.parse({})).toEqual({ visibility: "PUBLIC" });
-    expect(() => visibilityColumns("GROUP_ONLY", undefined, now)).toThrow();
+    expect(() => visibilityColumns("GROUP_FIRST", undefined, now)).toThrow();
   });
 
   it("une annonce réservée ne part pas dans un autre groupe", () => {

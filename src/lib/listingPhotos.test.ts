@@ -15,6 +15,7 @@ describe("photos d'annonce", () => {
     expect(photoCountError(1)).toBeNull();
     expect(photoCountError(MAX_PHOTOS + 1)).toContain("maximum");
     expect(photoCountError(9, 9)).toBeNull();
+    expect(photoCountError(8, 5, 10)).toBeNull();
   });
 
   it("n'accepte que de vraies images JPEG légères", () => {
@@ -23,7 +24,9 @@ describe("photos d'annonce", () => {
     expect(decodeJpeg(Buffer.from("<script>alert(1)</script>").toString("base64"))).toBeNull();
     expect(newPhotosSchema.safeParse({ newPhotos: ["data:image/jpeg;base64,xx"] }).success).toBe(false);
     expect(newPhotosSchema.safeParse({ newPhotos: Array(MAX_PHOTOS + 1).fill(jpeg(10)) }).success).toBe(false);
-    expect(newPhotosSchema.parse({})).toEqual({ newPhotos: [] });
+    expect(newPhotosSchema.parse({})).toEqual({ newPhotos: [], photoHashes: [] });
+    expect(newPhotosSchema.safeParse({ newPhotos: [jpeg(10)], photoHashes: ["../../x"] }).success).toBe(false);
+    expect(newPhotosSchema.safeParse({ newPhotos: [jpeg(10)], photoHashes: ["0".repeat(32), "1".repeat(32)] }).success).toBe(false);
   });
 
   it("ne supprime que nos photos, dans le bon environnement", () => {

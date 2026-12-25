@@ -8,6 +8,7 @@
  * d'origine ; les coordonnées trouvées dans le texte ne sont pas reprises.
  */
 import { findCityInText } from "@/lib/citySearch";
+import { cleanTitle, titleProblem, typeName } from "@/lib/listingTitle";
 import type { LISTING_SOURCES } from "@/lib/listingInput";
 import { chooseReading, NO_TRUST, readingsOf, type LearnedField, type Readings, type SiteTrust, type UsedMethods } from "@/lib/siteLearning";
 import type { PropertyType } from "@/types/listing";
@@ -240,22 +241,15 @@ function findDpe(text: string): string | undefined {
 function findTitle(text: string): string | undefined {
   const line = text
     .split("\n")
-    .map((l) => l.replace(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g, "").trim())
+    .filter((l) => titleProblem(l) === null)
+    .map(cleanTitle)
     .find((l) => l.length >= 10 && l.length <= 120 && /[a-zà-ÿ]{3}/i.test(l) && !/^[\d\s.,€]+/.test(l.replace(/^\d+\s+(chambres?|pièces?)/i, "x")));
   return line;
 }
 
-const TYPE_NAMES: Record<PropertyType, string> = {
-  APARTMENT: "Appartement",
-  HOUSE: "Maison",
-  EXISTING_ROOMMATE_SHARE: "Colocation",
-  SINGLE_ROOM: "Chambre"
-};
-
 /** Sans chiffre : si la personne corrige une case, la description reste vraie. */
 function summarize(p: ParsedListing): string {
-  const name = p.propertyType ? TYPE_NAMES[p.propertyType] : "Logement";
-  return `${name}${p.city ? ` à ${p.city}` : ""}. Tous les détails sont dans l'annonce d'origine.`;
+  return `${typeName(p.propertyType)}${p.city ? ` à ${p.city}` : ""}. Tous les détails sont dans l'annonce d'origine.`;
 }
 
 /** Retire les champs non trouvés, pour ne jamais écraser une saisie par du vide. */
@@ -270,22 +264,23 @@ export function parseListingText(link: string, text: string): ParsedListing {
 
 /**
  * Lecture complète : valeurs proposées, et tout ce que chaque méthode a trouvé
- * (envoyé à la publication pour apprendre, voir siteLearning.ts).
+ * (envoyé à la publication pour apprendre, voir siteLearning.ts). `name` : nom
+ * de l'annonce recopié par la personne, préféré à la première ligne du texte.
  */
-export function readListing(link: string, text: string, trust: SiteTrust = NO_TRUST): { parsed: ParsedListing; readings: Readings; used: UsedMethods } {
+export function readListing(link: string, text: string, trust: SiteTrust = NO_TRUST, name = ""): { parsed: ParsedListing; readings: Readings; used: UsedMethods } {
   const sourceUrl = extractListingUrl(link) ?? extractListingUrl(text) ?? undefined;
   const body = text.replace(/\r/g, "").replace(/https?:\/\/\S+/g, " ").replace(/meubl[ée]\s*\/\s*non[ -]meubl[ée]/gi, "").slice(0, 20_000);
   // Certaines adresses contiennent le type et la ville : utile si le texte n'est pas collé.
   const slug = sourceUrl ? decodeURIComponentSafe(new URL(sourceUrl).pathname).replace(/[-_/.]+/g, " ") : "";
 
   const place = findPlace(body);
-  const title = findTitle(body);
+  const title = titleProblem(name) === null ? cleanTitle(name) : findTitle(body);
   // « proche de Lyon » ne veut pas dire « à Lyon ».
   const titlePlace = (title ?? "").replace(/(?:proche|pr[èe]s|[àa] c[ôo]t[ée]|proximit[ée]|\d+\s*(?:min(?:utes?)?|km))\s+(?:de\s+|du\s+|d['’])?[^,.\n]*/gi, " ");
   const city = place.city ?? findCityInText(titlePlace)?.city ?? findCityInText(slug)?.city;
   const rents = rentCandidates(body);
   const rent = findRent(rents);
-  const head = title ?? "";
+  const head = name.trim() || (title ?? "");
   const readings: Readings = {
     surfaceM2: readingsOf(findSurface(body), surfaceCandidates(body), surfaceCandidates(head)),
     totalRentEuros: readingsOf(rent.value, rents.map((r) => r.value), rentCandidates(head).map((r) => r.value)),
@@ -323,8 +318,8 @@ export function readListing(link: string, text: string, trust: SiteTrust = NO_TR
     postalCode: place.postalCode,
     city
   };
-  if (body.trim()) {
-    parsed.title = title ?? (parsed.propertyType && city ? `${TYPE_NAMES[parsed.propertyType]} à ${city}` : undefined);
+  if (body.trim() || title) {
+    parsed.title = title ?? (parsed.propertyType && city ? `${typeName(parsed.propertyType)} à ${city}` : undefined);
     parsed.description = summarize(parsed);
   }
   return { parsed: defined(parsed), readings, used };

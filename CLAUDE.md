@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-25 : tsc propre, **207 tests / 26 fichiers** verts.
+- État de référence au 2026-12-25 : tsc propre, **219 tests / 29 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -67,6 +67,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - Les listes d'annonces gardent `_count: { select: { favorites: true } }` (popularité).
 - Route ou page qui lit la base ⇒ `export const dynamic = "force-dynamic"`.
 - Toute liste publique filtre avec `publicListingWhere()` (`src/lib/listingVisibility.ts` : en ligne ET `publicAt` passé). Une annonce peut être réservée à un groupe : accès par `listingPageAccess()`, jamais par le seul statut.
+- **Un logement = une seule annonce publique** : règles dans `src/lib/listingDuplicates.ts`, appliquées par `createListing` / `publishListing`. Empreinte des photos (`src/lib/photoHash.ts`) gardée dans le nom du fichier. Titre : `src/lib/listingTitle.ts`.
 - Remplissage appris par site : `src/lib/siteLearning.ts`, bilans dans `ListingEvent.metadata.reading` (jamais le texte copié).
 
 ## 6. Sécurité et droits

@@ -12,13 +12,12 @@ import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
-import { canManageListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
+import { canManageListing, canViewListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
-import { publicListingWhere, visibilityColumns, isListingPublic, type Visibility } from "@/lib/listingVisibility";
+import { visibilityColumns, isListingPublic, type Visibility } from "@/lib/listingVisibility";
 import { LEARNING_WINDOW, learnSite, type ReadingRecord, type SiteTrust } from "@/lib/siteLearning";
-import { isStaffRole } from "@/lib/roles";
-import { isLikelyDuplicate } from "@/lib/dedupe";
+import { duplicateReason, photoHashes, settleDuplicates, type DuplicateCandidate, type DuplicateReason } from "@/lib/listingDuplicates";
 import { removeStoredPhotos } from "@/lib/photoStorage";
 import { evaluateFreshness } from "@/lib/listingFreshness";
 import { MANUAL_FORM_ID_PREFIX } from "@/lib/ingestionRules";
@@ -96,35 +95,106 @@ export interface CreateOptions {
   /** Groupe à prévenir en premier ; l'appartenance est vérifiée par la route. */
   groupId?: string;
   reading?: ReadingRecord | null;
+  /** « C'est un autre logement » malgré la ressemblance : l'équipe vérifie avant la mise en ligne. */
+  contested?: boolean;
 }
 
 /**
  * Création par un membre ou l'équipe : la personne connectée devient
  * propriétaire. Réservée à un groupe, l'annonce entre aussi dans sa sélection.
+ * Un seul logement = une seule annonce publique : voir settleDuplicates.
  */
-export async function createListing(data: ListingInput, actor: ListingActor, options: CreateOptions = { visibility: "PUBLIC" }) {
+export async function createListing(data: ListingInput, actor: ListingActor, options: CreateOptions = { visibility: "PUBLIC" }): Promise<ServiceResult<CreatedListing>> {
+  const now = new Date();
   const quality = await computeQuality(data);
-  const audience = visibilityColumns(options.visibility, options.groupId, new Date());
+  const twins = await findTwins(candidateFromInput(data));
+  const sameLink = twins.filter((t) => t.reason === "link");
+  const lookalike = twins.find((t) => t.reason !== "link");
+  // Contestée : publique seulement après l'accord de l'équipe, donc sans avance pour le groupe.
+  const audience = options.contested ? visibilityColumns("PUBLIC", undefined, now) : visibilityColumns(options.visibility, options.groupId, now);
+  const plan = settleDuplicates(audience.publicAt, sameLink, now);
+  // En attente de vérification, elle n'écarte aucune autre annonce.
+  if (options.contested) plan.demote = [];
+  if (plan.taken) return fail(409, ALREADY_ONLINE);
   const id = await prisma.$transaction(async (tx) => {
     const listing = await tx.listing.create({
       data: {
         ...listingColumnsFromInput(data),
         ...quality,
         ...audience,
+        publicAt: plan.publicAt,
+        ...(options.contested ? { status: "PENDING_REVIEW" as const } : {}),
         createdById: actor.userId,
         photos: { create: data.photos.map((url, position) => ({ url, position })) },
         sourceListingId: `${MANUAL_FORM_ID_PREFIX}${randomUUID()}`,
         externalPublishedAt: new Date()
       }
     });
-    const event = buildListingEvent({ listing, type: "CREATED", actor, metadata: { visibility: options.visibility, ...(options.reading ? { reading: options.reading } : {}) } });
+    const event = buildListingEvent({ listing, type: "CREATED", actor, metadata: { visibility: options.visibility, ...(plan.publicAt ? {} : { duplicate: true }), ...(options.reading ? { reading: options.reading } : {}) } });
     await tx.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } });
     if (audience.exclusiveGroupId && actor.userId) {
       await tx.favorite.create({ data: { userId: actor.userId, listingId: listing.id, groupId: audience.exclusiveGroupId } });
     }
+    await demoteTwins(tx, sameLink, plan.demote, listing.id);
+    if (lookalike) await reportLookalike(tx, listing.id, lookalike);
     return listing.id;
   });
-  return prisma.listing.findUniqueOrThrow({ where: { id } });
+  const created = await prisma.listing.findUniqueOrThrow({ where: { id } });
+  return { ok: true, value: created };
+}
+
+const ALREADY_ONLINE = "Ce logement est déjà sur le site. Une seule annonce par logement.";
+
+type CreatedListing = Prisma.ListingGetPayload<object>;
+
+const TWIN_SELECT = {
+  id: true, title: true, description: true, latitude: true, longitude: true, totalRent: true, surfaceM2: true, numberOfRooms: true,
+  sourceUrl: true, city: true, status: true, publicAt: true, exclusiveGroupId: true, createdById: true,
+  photos: { orderBy: { position: "asc" }, select: { url: true } }
+} satisfies Prisma.ListingSelect;
+
+type TwinRow = Prisma.ListingGetPayload<{ select: typeof TWIN_SELECT }>;
+type Twin = TwinRow & { reason: DuplicateReason };
+
+/** hashes : empreintes des photos pas encore envoyées. */
+function candidateFromInput(data: ListingInput, hashes: string[] = []): DuplicateCandidate & { city: string } {
+  return { ...data, id: "", surfaceM2: data.surfaceM2 ?? null, photoHashes: [...photoHashes(data.photos), ...hashes] };
+}
+
+function candidateFromRow(row: TwinRow): DuplicateCandidate & { city: string } {
+  return { ...row, totalRentEuros: row.totalRent / 100, photoHashes: photoHashes(row.photos.map((p) => p.url)) };
+}
+
+/** Annonces en ligne (publiques ou réservées) du même logement, les plus anciennes d'abord. */
+async function findTwins(candidate: DuplicateCandidate & { city: string }): Promise<Twin[]> {
+  const rows = await prisma.listing.findMany({
+    where: {
+      status: "ACTIVE",
+      id: { not: candidate.id },
+      OR: [{ sourceUrl: candidate.sourceUrl }, { city: { equals: candidate.city, mode: "insensitive" } }]
+    },
+    select: TWIN_SELECT,
+    orderBy: { createdAt: "asc" }
+  });
+  return rows.flatMap((row) => {
+    const reason = duplicateReason(candidate, candidateFromRow(row));
+    return reason ? [{ ...row, reason }] : [];
+  });
+}
+
+/** Un autre membre a rendu le logement public avant : ces annonces restent dans leur groupe. */
+async function demoteTwins(tx: Prisma.TransactionClient, twins: Twin[], ids: string[], duplicateOf: string) {
+  for (const twin of twins.filter((t) => ids.includes(t.id))) {
+    await tx.listing.update({ where: { id: twin.id }, data: { publicAt: null } });
+    const event = buildListingEvent({ listing: twin, type: "UPDATED", actor: null, metadata: { fields: ["publicAt"], duplicateOf } });
+    await tx.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } });
+  }
+}
+
+/** Ressemblance sans certitude : l'équipe tranche dans la file des signalements. */
+async function reportLookalike(tx: Prisma.TransactionClient, listingId: string, twin: Twin) {
+  const comment = `Peut-être le même logement que « ${twin.title} » (/listing/${twin.id}).`.slice(0, 500);
+  await tx.listingReport.create({ data: { listingId, reason: "DUPLICATE", comment, reporterHash: null } });
 }
 
 /** Remplissage appris pour un site, à partir de ses dernières annonces publiées. */
@@ -138,33 +208,58 @@ export async function loadSiteTrust(site: string): Promise<SiteTrust> {
   return learnSite(events.map((e) => (e.metadata as { reading?: unknown } | null)?.reading));
 }
 
-/**
- * Annonce déjà en ligne pour le même lien, ou qui décrit très probablement le
- * même logement. Une annonce réservée à un groupe dont la personne n'est pas
- * membre n'est pas signalée : ce serait révéler son existence.
- */
-export async function findExistingListing(data: ListingInput, actor: ListingActor): Promise<{ id: string; title: string; sameLink: boolean } | null> {
-  const visible: Prisma.ListingWhereInput = isStaffRole(actor.role)
-    ? { status: "ACTIVE" }
-    : { status: "ACTIVE", OR: [publicListingWhere(), { createdById: actor.userId ?? "" }, { exclusiveGroupId: { in: actor.groupIds ?? [] } }] };
-  const sameLink = await prisma.listing.findFirst({
-    where: { sourceUrl: data.sourceUrl, ...visible },
-    select: { id: true, title: true }
-  });
-  if (sameLink) return { ...sameLink, sameLink: true };
-
-  const nearby = await prisma.listing.findMany({
-    where: { city: { equals: data.city, mode: "insensitive" }, numberOfRooms: data.numberOfRooms, ...visible },
-    select: { id: true, title: true, description: true, latitude: true, longitude: true, totalRent: true, surfaceM2: true, numberOfRooms: true }
-  });
-  const candidate = { ...data, id: "", surfaceM2: data.surfaceM2 ?? null };
-  const twin = nearby.find((l) => isLikelyDuplicate(candidate, { ...l, totalRentEuros: l.totalRent / 100 }));
-  return twin ? { id: twin.id, title: twin.title, sameLink: false } : null;
+export interface ExistingListing {
+  id: string;
+  title: string;
+  reason: DuplicateReason;
+  photos: string[];
 }
 
-/** Annonces ajoutées par cette personne depuis 24 heures. */
+function toExisting(twins: Twin[], actor: ListingActor): ExistingListing | null {
+  const visible = twins.filter((t) => canViewListing(actor, t));
+  const rank = (t: Twin) => (t.reason === "link" ? 0 : 2) + (isListingPublic(t) ? 0 : 1);
+  const best = visible.sort((a, b) => rank(a) - rank(b))[0];
+  return best ? { id: best.id, title: best.title, reason: best.reason, photos: best.photos.map((p) => p.url) } : null;
+}
+
+/**
+ * Annonce du même logement que la personne a le droit de voir. Une annonce
+ * réservée à un autre groupe n'est pas montrée ; settleDuplicates s'en occupe.
+ */
+export async function findExistingListing(data: ListingInput, hashes: string[], actor: ListingActor): Promise<ExistingListing | null> {
+  return toExisting(await findTwins(candidateFromInput(data, hashes)), actor);
+}
+
+/** Même question avec le lien seul, avant de remplir le formulaire. */
+export async function findListingByLink(sourceUrl: string, actor: ListingActor): Promise<ExistingListing | null> {
+  const rows = await prisma.listing.findMany({ where: { sourceUrl, status: "ACTIVE" }, select: TWIN_SELECT, orderBy: { createdAt: "asc" } });
+  return toExisting(rows.map((r) => ({ ...r, reason: "link" as const })), actor);
+}
+
+/** Photos nouvelles d'un autre membre, ajoutées à la suite de l'annonce existante. */
+export async function completePhotos(listing: { id: string; title: string }, before: string[], photos: string[], actor: ListingActor): Promise<ServiceResult<{ added: number }>> {
+  const added = photos.slice(before.length);
+  await prisma.$transaction([
+    prisma.listing.update({
+      where: { id: listing.id },
+      data: {
+        ...(before.length === 0 ? { mainPhotoUrl: added[0] } : {}),
+        photos: { create: added.map((url, i) => ({ url, position: before.length + i })) }
+      }
+    }),
+    eventCreate(listing, "UPDATED", actor, null, { fields: ["photos"], completed: true })
+  ]);
+  return { ok: true, value: { added: added.length } };
+}
+
+/** Annonces ajoutées ou complétées par cette personne depuis 24 heures. */
 export async function countRecentListings(userId: string, now = new Date()): Promise<number> {
-  return prisma.listing.count({ where: { createdById: userId, createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } } });
+  const since = { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) };
+  const [created, completed] = await Promise.all([
+    prisma.listing.count({ where: { createdById: userId, createdAt: since } }),
+    prisma.listingEvent.count({ where: { actorId: userId, type: "UPDATED", createdAt: since, metadata: { path: ["completed"], equals: true } } })
+  ]);
+  return created + completed;
 }
 
 /** Demande de l'auteur (« plus disponible » ou retrait) : signalement pour l'équipe, statut inchangé. */
@@ -190,16 +285,25 @@ export async function requestRemoval(
 }
 
 /** L'auteur ouvre à tout le monde une annonce réservée à son groupe. Pas de retour en arrière. */
-export async function publishListing(
-  listing: { id: string; title: string; status: string; publicAt: Date | null },
-  actor: ListingActor
-): Promise<ServiceResult<{ published: true }>> {
+export async function publishListing(id: string, actor: ListingActor): Promise<ServiceResult<{ published: true }>> {
+  const listing = await prisma.listing.findUnique({ where: { id }, select: TWIN_SELECT });
+  if (!listing) return fail(404, "Annonce introuvable");
   if (listing.status !== "ACTIVE") return fail(409, "Cette annonce n'est plus en ligne");
   if (isListingPublic(listing)) return fail(409, "Cette annonce est déjà visible par tout le monde");
-  await prisma.$transaction([
-    prisma.listing.update({ where: { id: listing.id }, data: visibilityColumns("PUBLIC", undefined, new Date()) }),
-    eventCreate(listing, "UPDATED", actor, null, { fields: ["publicAt"] })
-  ]);
+
+  const now = new Date();
+  const twins = await findTwins(candidateFromRow(listing));
+  const sameLink = twins.filter((t) => t.reason === "link");
+  const lookalike = twins.find((t) => t.reason !== "link");
+  const plan = settleDuplicates(now, sameLink, now);
+  if (plan.taken) return fail(409, "Un autre membre a déjà publié ce logement. Ton annonce reste dans ton groupe.");
+  await prisma.$transaction(async (tx) => {
+    await tx.listing.update({ where: { id }, data: visibilityColumns("PUBLIC", undefined, now) });
+    const event = buildListingEvent({ listing, type: "UPDATED", actor, metadata: { fields: ["publicAt"] } });
+    await tx.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } });
+    await demoteTwins(tx, sameLink, plan.demote, id);
+    if (lookalike) await reportLookalike(tx, id, lookalike);
+  });
   return { ok: true, value: { published: true } };
 }
 

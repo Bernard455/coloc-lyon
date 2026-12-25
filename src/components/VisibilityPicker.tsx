@@ -26,7 +26,7 @@ export function VisibilityPicker({ groups, value, onChange }: Props) {
           Tu n'as pas encore de groupe, il sera visible par tout le monde. <Link href="/groupes" target="_blank" className="font-semibold text-brand-500 underline">Créer un groupe</Link>
         </p>
       )}
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         {VISIBILITIES.map((v) => {
           const checked = value.visibility === v;
           const disabled = noGroup && v !== "PUBLIC";

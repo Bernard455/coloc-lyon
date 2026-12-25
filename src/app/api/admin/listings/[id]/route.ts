@@ -59,7 +59,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const actor = await getCurrentActor();
   const before = await prisma.photo.findMany({ where: { listingId: params.id }, orderBy: { position: "asc" }, select: { url: true } });
   const result = await saveWithPhotos(
-    { kept: parsed.data.photos, added: uploaded.data.newPhotos, before: before.map((p) => p.url) },
+    { kept: parsed.data.photos, added: uploaded.data.newPhotos, hashes: uploaded.data.photoHashes, before: before.map((p) => p.url) },
     (photos) => updateListing(params.id, { ...parsed.data, photos }, actor)
   );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
