@@ -22,6 +22,7 @@ export async function GET() {
       totalRent: true,
       numberOfRooms: true,
       createdAt: true,
+      publicAt: true,
       reports: { where: { status: "PENDING", comment: { in: Object.values(REMOVAL_REPORTS).map((r) => r.comment) } }, select: { id: true }, take: 1 },
       _count: { select: { favorites: true } }
     }

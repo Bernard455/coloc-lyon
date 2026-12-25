@@ -7,6 +7,7 @@ import { ListingCard } from "@/components/ListingCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { displayName, initials, inviteLink, SELECTION_SORT_LABELS, sortSelection, type SelectionSort } from "@/lib/groupView";
 import { listingToDTO } from "@/lib/listingDTO";
+import { visibilityNotice } from "@/lib/listingVisibility";
 import type { ListingDTO } from "@/types/listing";
 
 interface Person {
@@ -100,6 +101,7 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
     group.favorites.map((f) => ({
       ...f,
       available: f.listingAvailable,
+      reserved: f.listing ? visibilityNotice(f.listing) : null,
       listing: f.listing ? (listingToDTO(f.listing) as ListingDTO) : null
     })),
     sort
@@ -177,6 +179,7 @@ export default function GroupDetailPage({ params }: { params: { id: string } }) 
                 {items.map((f) => (
                   <li key={f.id} className="flex flex-col">
                     {!f.available && f.listing && <p role="status" className="badge badge-warning mb-2 self-start">Ce logement n'est plus disponible</p>}
+                    {f.available && f.reserved && <p className="badge mb-2 self-start bg-brand-50 text-ink">{f.reserved}</p>}
                     {f.listing ? (
                       <ListingCard
                         listing={{ ...f.listing, pricePerPersonEuros: Math.ceil(f.listing.totalRentEuros / count) }}

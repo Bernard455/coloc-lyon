@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
  * (utilisé par le comparateur), avec son statut.
  * - annonce masquée / archivée / suspecte / en attente : 404 pour un
  *   visiteur (équipe et propriétaire exceptés) ;
+ * - annonce réservée à un groupe : 404 hors du groupe ;
  * - annonce louée ou expirée : renvoyée avec `available: false`.
  */
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -28,7 +29,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   }
 
   const actor = await getCurrentActor();
-  const access = listingPageAccess(actor, { status: listing.status, createdById: listing.createdById });
+  const access = listingPageAccess(actor, listing);
   if (access === "notFound") {
     return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
   }

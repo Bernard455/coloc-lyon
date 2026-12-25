@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { z } from "zod";
 import { getCurrentUserId } from "@/lib/auth-helpers";
 import { getCurrentActor } from "@/lib/adminAuth";
-import { favoriteListingView } from "@/lib/listingPermissions";
+import { favoriteListingView, listingPageAccess } from "@/lib/listingPermissions";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,14 @@ export async function POST(req: NextRequest) {
   if (existing) {
     await prisma.favorite.delete({ where: { id: existing.id } });
     return NextResponse.json({ favorited: false });
+  }
+
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { status: true, createdById: true, publicAt: true, exclusiveGroupId: true }
+  });
+  if (!listing || listingPageAccess(await getCurrentActor(), listing) === "notFound") {
+    return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
   }
 
   await prisma.favorite.create({ data: { userId, listingId, note } });

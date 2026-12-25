@@ -25,7 +25,7 @@ export function ShareToGroups({ listingId }: { listingId: string }) {
     setError(null);
     const res = await fetch(`/api/groups/${groupId}/favorites`, { method: "POST", body: JSON.stringify({ listingId }) }).catch(() => null);
     if (!res?.ok) {
-      setError("Le partage n'a pas fonctionné, réessaie.");
+      setError((await res?.json().catch(() => null))?.error ?? "Le partage n'a pas fonctionné, réessaie.");
       return;
     }
     const data = await res.json().catch(() => null);

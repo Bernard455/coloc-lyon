@@ -154,6 +154,11 @@ model Listing {
   hiddenAt           DateTime?
   archivedAt         DateTime?
 
+  // Visibilité : publique dès que publicAt est passé ; null = réservée au groupe
+  publicAt           DateTime?         @default(now())
+  exclusiveGroupId   String?
+  exclusiveGroup     Group?            @relation(fields: [exclusiveGroupId], references: [id], onDelete: SetNull)
+
   // Fiabilité (phase 3) : nextCheckAt sert de file d'attente au cron quotidien
   freshness          ListingFreshness  @default(OK)
   lastVerifiedAt     DateTime?
@@ -218,6 +223,7 @@ model Group {
   owner       User          @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members     GroupMember[]
   favorites   Favorite[]
+  exclusiveListings Listing[]
   createdAt   DateTime      @default(now())
 }
 

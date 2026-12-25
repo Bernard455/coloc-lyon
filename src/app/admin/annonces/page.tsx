@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LISTING_STATUSES, LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
+import { visibilityNotice } from "@/lib/listingVisibility";
 import { LISTING_SOURCES } from "@/lib/listingInput";
 import { FRESHNESS_LABELS, type ListingFreshness } from "@/lib/listingFreshness";
 
@@ -16,6 +17,7 @@ interface AdminListingRow {
   qualityScore: number | null;
   isSuspicious: boolean;
   createdById: string | null;
+  publicAt: string | null;
   updatedAt: string;
   _count: { favorites: number };
 }
@@ -166,7 +168,7 @@ export default function AdminListingsPage() {
                 <tr key={l.id} className="border-b border-gray-50 dark:border-gray-900">
                   <td className="p-3">
                     <a href={`/admin/annonces/${l.id}`} className="font-medium text-brand-600 hover:underline">{l.title}</a>
-                    <p className="text-xs text-gray-400">{l.city}{l.createdById ? "" : " · sans propriétaire"}</p>
+                    <p className="text-xs text-gray-400">{l.city}{l.createdById ? "" : " · sans propriétaire"}{visibilityNotice(l) ? ` · ${visibilityNotice(l)}` : ""}</p>
                   </td>
                   <td className="p-3">
                     <span className={`badge ${STATUS_BADGE[l.status]}`}>{LISTING_STATUS_LABELS[l.status]}</span>

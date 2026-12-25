@@ -11,6 +11,8 @@ import { addListingDecision } from "@/lib/memberListings";
 import { countRecentListings, createListing, findExistingListing } from "@/lib/listingService";
 import { newPhotosSchema } from "@/lib/listingPhotos";
 import { saveWithPhotos } from "@/lib/photoStorage";
+import { publicListingWhere, visibilitySchema } from "@/lib/listingVisibility";
+import { gradeReadings, readingSchema } from "@/lib/siteLearning";
 import { maxTotalRentCents, parsePeople, parsePositiveNumber, pricePerPersonEuros } from "@/lib/groupRent";
 
 export const dynamic = "force-dynamic";
@@ -105,8 +107,9 @@ export async function GET(req: NextRequest) {
   const page = Math.max(1, Number(params.get("page") || 1));
   const pageSize = Math.min(48, Number(params.get("pageSize") || 24));
 
+  const online = publicListingWhere();
   const whereAnyRent: Prisma.ListingWhereInput = {
-    status: "ACTIVE",
+    ...online,
     city: cities.length ? { in: cities, mode: "insensitive" } : undefined,
     numberOfRooms: { in: numberOfRooms },
     propertyType: propertyTypes.length ? { in: propertyTypes } : undefined,
@@ -119,7 +122,7 @@ export async function GET(req: NextRequest) {
   const where: Prisma.ListingWhereInput = { ...whereAnyRent, totalRent: maxRent !== undefined ? { lte: maxRent } : undefined };
 
   // Logements des mêmes villes que les autres critères écartent : l'accueil les signale.
-  const whereCities: Prisma.ListingWhereInput = { status: "ACTIVE", city: whereAnyRent.city };
+  const whereCities: Prisma.ListingWhereInput = { ...online, city: whereAnyRent.city };
 
   const [totalInCities, total, rawListings] = await Promise.all([
     prisma.listing.count({ where: whereCities }),
@@ -162,7 +165,8 @@ const confirmSchema = z.object({ confirmDuplicate: z.boolean().optional() });
 
 /**
  * POST /api/listings — ajout d'un logement par un membre connecté. L'annonce
- * est en ligne tout de suite et lui appartient (« Mes annonces »).
+ * lui appartient (« Mes annonces ») ; elle est publique ou réservée à un de
+ * ses groupes (24 h ou sans limite, voir listingVisibility.ts).
  * 409 = déjà sur le site ; un doublon seulement probable peut être confirmé.
  */
 export async function POST(req: NextRequest) {
@@ -178,20 +182,31 @@ export async function POST(req: NextRequest) {
   const uploaded = newPhotosSchema.safeParse(body);
   if (!uploaded.success) return NextResponse.json({ error: "Une des photos n'est pas valide." }, { status: 400 });
 
+  const audience = visibilitySchema.safeParse(body);
+  if (!audience.success) return NextResponse.json({ error: "Choisis un groupe, ou publie pour tout le monde." }, { status: 400 });
+  const { visibility, groupId } = audience.data;
+  if (visibility !== "PUBLIC" && !actor.groupIds.includes(groupId ?? "")) {
+    return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
+  }
+
   const decision = addListingDecision(actor, await countRecentListings(actor.userId));
   if (!decision.allowed) return NextResponse.json({ error: decision.reason }, { status: 429 });
 
   const data = parsed.data;
-  const existing = await findExistingListing(data);
+  const existing = await findExistingListing(data, actor);
   const confirmed = confirmSchema.safeParse(body).data?.confirmDuplicate === true;
   if (existing && (existing.sameLink || !confirmed)) {
     return NextResponse.json({ error: "Ce logement semble déjà être sur le site", existing }, { status: 409 });
   }
 
+  // Ce qui a été lu juste ou faux dans le texte collé ; illisible = rien à apprendre.
+  const reading = readingSchema.safeParse(body?.reading);
+  const grade = reading.success ? gradeReadings(data.sourceUrl, reading.data, data) : null;
+
   // Un membre envoie ses photos : pas d'adresse d'image prise sur un autre site.
   const saved = await saveWithPhotos({ kept: [], added: uploaded.data.newPhotos }, async (photos) => ({
     ok: true,
-    value: await createListing({ ...data, photos }, actor)
+    value: await createListing({ ...data, photos }, actor, { visibility, groupId, reading: grade })
   }));
   if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
   const listing = saved.value;

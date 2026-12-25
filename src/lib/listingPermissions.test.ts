@@ -23,7 +23,9 @@ const admin: ListingActor = { userId: "u-admin", role: "ADMIN" };
 
 const listing = (status: ListingVisibilityStatus, createdById: string | null = "u-owner"): ListingAccessInfo => ({
   status,
-  createdById
+  createdById,
+  publicAt: new Date(0),
+  exclusiveGroupId: null
 });
 
 const can = (actor: ListingActor, action: ListingAction, l: ListingAccessInfo) =>
@@ -208,6 +210,35 @@ describe("favoriteListingView (favoris et groupes)", () => {
   it("masquée : contenu retiré pour un utilisateur, visible par l'équipe", () => {
     expect(favoriteListingView(otherUser, listing("HIDDEN"))).toEqual({ listing: null, listingAvailable: false, listingRemoved: true });
     expect(favoriteListingView(moderator, listing("HIDDEN")).listingRemoved).toBe(false);
+  });
+});
+
+describe("annonce réservée à un groupe", () => {
+  const reserved = (status: ListingVisibilityStatus = "ACTIVE"): ListingAccessInfo => ({ status, createdById: "u-owner", publicAt: null, exclusiveGroupId: "g1" });
+  const member: ListingActor = { userId: "u-other", role: "USER", groupIds: ["g1"] };
+  const otherGroup: ListingActor = { userId: "u-other", role: "USER", groupIds: ["g2"] };
+
+  it("visible par le groupe, l'auteur et l'équipe, introuvable pour les autres", () => {
+    for (const actor of [member, owner, moderator]) expect(listingPageAccess(actor, reserved())).toBe("full");
+    for (const actor of [visitor, otherUser, otherGroup]) {
+      expect(listingPageAccess(actor, reserved())).toBe("notFound");
+      expect(listingPageAccess(actor, reserved("RENTED"))).toBe("notFound");
+      expect(can(actor, "report", reserved())).toBe(false);
+      expect(favoriteListingView(actor, reserved()).listing).toBeNull();
+    }
+    expect(listingPageAccess(member, reserved("RENTED"))).toBe("unavailable");
+    expect(listingPageAccess(member, reserved("HIDDEN"))).toBe("notFound");
+  });
+
+  it("devient visible par tous à l'heure prévue", () => {
+    const publicAt = new Date("2026-12-26T12:00:00Z");
+    const l = { ...reserved(), publicAt };
+    expect(canViewListing(visitor, l, new Date(publicAt.getTime() - 1))).toBe(false);
+    expect(canViewListing(visitor, l, publicAt)).toBe(true);
+  });
+
+  it("groupe supprimé : personne d'autre n'y accède", () => {
+    expect(canViewListing(member, { ...reserved(), exclusiveGroupId: null })).toBe(false);
   });
 });
 

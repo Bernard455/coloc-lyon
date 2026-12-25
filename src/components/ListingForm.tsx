@@ -67,6 +67,8 @@ interface Props {
   /** Valeurs proposées à la création, toutes modifiables (texte d'annonce collé). */
   suggested?: Partial<ListingFormInitial>;
   submitLabel: string;
+  /** Choix supplémentaires affichés juste avant le bouton d'envoi. */
+  children?: React.ReactNode;
   /** Le lien d'origine n'est plus modifiable (annonce déjà publiée par un membre). */
   lockSourceUrl?: boolean;
   /** Équipe : photos ajoutables aussi par adresse web. */
@@ -81,7 +83,7 @@ interface Props {
  * localisée automatiquement à l'enregistrement si elle ne l'est pas encore ;
  * en modification, la position actuelle est gardée tant que l'adresse ne change pas.
  */
-export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = false, allowPhotoLinks = false, onSubmit }: Props) {
+export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = false, allowPhotoLinks = false, children, onSubmit }: Props) {
   const values: Partial<ListingFormInitial> = initial ?? suggested ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +243,7 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
 
         <label className="text-sm font-medium">
           Surface (m²)
-          <input name="surfaceM2" type="number" min={1} step="0.1" defaultValue={values.surfaceM2 ?? undefined} className={INPUT} />
+          <input name="surfaceM2" type="number" min={1} step="0.01" defaultValue={values.surfaceM2 ?? undefined} className={INPUT} />
         </label>
 
         <label className="text-sm font-medium">
@@ -400,6 +402,8 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
         </label>
         </div>
       </details>
+
+      {children}
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 

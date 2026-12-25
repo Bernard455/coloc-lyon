@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentActor } from "@/lib/adminAuth";
 import { listingInputSchema } from "@/lib/listingInput";
 import { canManageListing, isListingOwner } from "@/lib/listingPermissions";
-import { requestRemoval, updateListing } from "@/lib/listingService";
+import { publishListing, requestRemoval, updateListing } from "@/lib/listingService";
 import { canChangeSourceUrl, REMOVAL_REQUESTS } from "@/lib/memberListings";
 
 import { newPhotosSchema } from "@/lib/listingPhotos";
@@ -58,16 +58,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json(result.value);
 }
 
-const requestSchema = z.object({ request: z.enum(REMOVAL_REQUESTS) });
+const requestSchema = z.object({ request: z.enum([...REMOVAL_REQUESTS, "PUBLISH"]) });
 
-/** POST — { request } : demande à l'équipe (« plus disponible » ou retrait). L'annonce reste en ligne. */
+/** POST — { request } : rendre publique, ou demande à l'équipe (« plus disponible » ou retrait), l'annonce restant en ligne. */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const own = await loadOwn(params.id);
   if (!own) return notFound();
   const parsed = requestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Demande invalide" }, { status: 400 });
 
-  const result = await requestRemoval(own.listing, parsed.data.request, own.actor);
+  const { request } = parsed.data;
+  const result = request === "PUBLISH" ? await publishListing(own.listing, own.actor) : await requestRemoval(own.listing, request, own.actor);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(result.value);
 }

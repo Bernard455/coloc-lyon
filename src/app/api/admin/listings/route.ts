@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
         qualityScore: true,
         isSuspicious: true,
         createdById: true,
+        publicAt: true,
         updatedAt: true,
         _count: { select: { favorites: true } }
       }

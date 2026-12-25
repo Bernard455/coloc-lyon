@@ -6,6 +6,9 @@ import { signIn, useSession } from "next-auth/react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import type { RemovalRequest } from "@/lib/memberListings";
+import { visibilityNotice } from "@/lib/listingVisibility";
+
+type MyRequest = RemovalRequest | "PUBLISH";
 
 interface MyListing {
   id: string;
@@ -15,11 +18,13 @@ interface MyListing {
   totalRentEuros: number;
   numberOfRooms: number;
   createdAt: string;
+  publicAt: string | null;
   favorites: number;
   removalRequested: boolean;
 }
 
-const CONFIRM: Record<RemovalRequest, string> = {
+const CONFIRM: Record<MyRequest, string> = {
+  PUBLISH: "Montrer ce logement à tout le monde dès maintenant ? Tu ne pourras plus le réserver à ton groupe.",
   ALREADY_RENTED: "Prévenir l'équipe que ce logement n'est plus disponible ? L'annonce reste en ligne le temps de la vérification.",
   REMOVE: "Demander à l'équipe de retirer cette annonce ? Elle reste en ligne le temps de la vérification."
 };
@@ -42,7 +47,7 @@ export default function MyListingsPage() {
     if (status === "authenticated") load();
   }, [status, load]);
 
-  async function run(id: string, request: RemovalRequest) {
+  async function run(id: string, request: MyRequest) {
     if (!window.confirm(CONFIRM[request])) return;
     setBusyId(id);
     setError(null);
@@ -92,11 +97,14 @@ export default function MyListingsPage() {
                         Ajoutée le {new Date(l.createdAt).toLocaleDateString("fr-FR")}, {l.favorites} favori{l.favorites > 1 ? "s" : ""}
                       </p>
                     </div>
-                    <span className={`badge ${online ? "badge-success" : "badge-warning"}`}>{LISTING_STATUS_LABELS[l.status]}</span>
+                    <span className={`badge ${online ? "badge-success" : "badge-warning"}`}>{(online && visibilityNotice(l)) || LISTING_STATUS_LABELS[l.status]}</span>
                   </div>
                   {!locked && (
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link href={`/mes-annonces/${l.id}`} className="chip">Modifier</Link>
+                      {online && visibilityNotice(l) && (
+                        <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "PUBLISH")} className="chip disabled:opacity-50">Montrer à tout le monde</button>
+                      )}
                       {online && !l.removalRequested && (
                         <>
                           <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "ALREADY_RENTED")} className="chip disabled:opacity-50">Signaler plus disponible</button>

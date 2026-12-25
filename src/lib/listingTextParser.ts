@@ -9,6 +9,7 @@
  */
 import { findCityInText } from "@/lib/citySearch";
 import type { LISTING_SOURCES } from "@/lib/listingInput";
+import { chooseReading, NO_TRUST, readingsOf, type LearnedField, type Readings, type SiteTrust, type UsedMethods } from "@/lib/siteLearning";
 import type { PropertyType } from "@/types/listing";
 
 export type ListingSource = (typeof LISTING_SOURCES)[number];
@@ -93,28 +94,37 @@ function around(text: string, m: RegExpMatchArray, before: number, after: number
   return { before: text.slice(Math.max(0, m.index! - before), m.index!), after: text.slice(end, end + after) };
 }
 
-const PRICE = /(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d{3,5})(?:,\d{1,2})?[ \u00a0\u202f]?(?:€|euros?(?![a-z]))/gi;
+const PRICE = /(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d{3,5})([.,]\d{1,2}(?!\d))?[ \u00a0\u202f]?(?:€|euros?(?![a-z]))/gi;
 const NOT_RENT = /(d[ée]p[ôo]t|garantie|caution|honoraires|frais|provisions?|r[ée]gularisation|garage|parking|(?<!hors )charges(?!\s*(?:comprises|incluses)))[^€\d]{0,35}$/i;
 const NOT_RENT_AFTER = /^\s*(?:\/\s*mois\s*|par mois\s*)?(?:de\s+|d['’]|pour\s+(?:les?\s+)?)?(?:provisions?|charges(?!\s*(?:comprises|incluses))|honoraires|frais|d[ée]p[ôo]t|caution|garantie|parking|garage)/i;
 const PER_PERSON = /^[^\n€\d]{0,20}(?:par personne|\/\s*pers|chacun|par chambre|\/\s*chambre|par coloc)/i;
 const CC = /charges\s+(?:comprises|incluses)|^\s*cc(?![a-z])/i;
+// « Loyer comprenant le complément et les charges : 1272.87 € »
+const WITH_CHARGES = /(?:loyer|total|montant)[^€\n]{0,40}(?:comprenant|incluant|y compris|avec)[^€\n]{0,50}charges\s*:?\s*$/i;
 const HC = /hors\s+charges|^\s*hc(?![a-z])/i;
 
-function findRent(text: string): { value?: number; chargesIncluded?: boolean } {
-  const found: { value: number; labelled: boolean; charges?: boolean }[] = [];
+interface RentCandidate { value: number; labelled: boolean; charges?: boolean }
+
+function rentCandidates(text: string): RentCandidate[] {
+  const found: RentCandidate[] = [];
   for (const m of Array.from(text.matchAll(PRICE))) {
-    const value = toNumber(m[1].replace(/\./g, ""));
-    const { before, after } = around(text, m, 50, 35);
+    const value = toNumber(m[1].replace(/\./g, "") + (m[2] ?? "").replace(",", "."));
+    const { before, after } = around(text, m, 110, 35);
+    const withCharges = WITH_CHARGES.test(before);
     if (value < 150 || value > 20_000) continue;
-    if (NOT_RENT.test(before) || NOT_RENT_AFTER.test(after) || PER_PERSON.test(after)) continue;
+    if ((!withCharges && NOT_RENT.test(before)) || NOT_RENT_AFTER.test(after) || PER_PERSON.test(after)) continue;
     const next = after.split(/[€\d]/)[0];
     const label = before.match(/(?:loyer|prix)[^€\d]{0,35}$/i)?.[0] ?? "";
     found.push({
       value,
-      labelled: Boolean(label) || /^\s*(?:\/\s*mois|par mois|mensuel)/i.test(after) || CC.test(next) || HC.test(next),
-      charges: CC.test(next) || CC.test(label) ? true : HC.test(next) || HC.test(label) ? false : undefined
+      labelled: withCharges || Boolean(label) || /^\s*(?:\/\s*mois|par mois|mensuel)/i.test(after) || CC.test(next) || HC.test(next),
+      charges: withCharges || CC.test(next) || CC.test(label) ? true : HC.test(next) || HC.test(label) ? false : undefined
     });
   }
+  return found;
+}
+
+function findRent(found: RentCandidate[]): { value?: number; chargesIncluded?: boolean } {
   // « 1 400 € HC, 1 550 € CC » : on garde le montant charges comprises.
   const withCharges = onlyValue(found.filter((p) => p.charges === true).map((p) => p.value));
   if (withCharges !== undefined) return { value: withCharges, chargesIncluded: true };
@@ -133,20 +143,23 @@ const ROOM_BEFORE = new RegExp(`(?:${ROOM_NAME})\\s*(?:\\d\\s*)?(?:de|d['’]env
 // « 12 m² de terrasse », « 300 m² de terrain »
 const ROOM_AFTER = new RegExp(`^\\s*(?:de|d['’]|pour)\\s*(?:la\\s+|le\\s+)?(?:${ROOM_NAME})(?![a-zà-ÿ])|^\\s*(?:chacune?|au sol)|^\\s*\\)?\\s*(?:de\\s+)?(?:s[ée]jour|terrasse|jardin|terrain|cave)`, "i");
 
+/** Surfaces du texte, sans celles d'une pièce, d'un terrain, etc. */
+function surfaceCandidates(text: string): number[] {
+  return Array.from(text.matchAll(new RegExp(SURFACE_NUMBER, "gi")))
+    .filter((m) => {
+      const { before, after } = around(text, m, 45, 30);
+      return !ROOM_BEFORE.test(before) && !ROOM_AFTER.test(after);
+    })
+    .map((m) => toNumber(m[1]))
+    .filter((v) => v >= 9 && v <= 1000);
+}
+
 function findSurface(text: string): number | undefined {
   const labelled = [
     ...Array.from(text.matchAll(new RegExp(String.raw`surface(?:\s+(?:habitable|loi\s+carrez|carrez))?\s*:?\s*(?:de\s+)?(?:environ\s+)?${SURFACE_NUMBER}`, "gi"))),
     ...Array.from(text.matchAll(new RegExp(String.raw`${SURFACE_NUMBER}\s*(?:habitables?|carrez|loi\s+carrez)`, "gi")))
   ].map((m) => toNumber(m[1]));
-  const values = labelled.length > 0
-    ? labelled
-    : Array.from(text.matchAll(new RegExp(SURFACE_NUMBER, "gi")))
-        .filter((m) => {
-          const { before, after } = around(text, m, 45, 30);
-          return !ROOM_BEFORE.test(before) && !ROOM_AFTER.test(after);
-        })
-        .map((m) => toNumber(m[1]));
-  const value = onlyValue(values);
+  const value = onlyValue(labelled.length > 0 ? labelled : surfaceCandidates(text));
   return value !== undefined && value >= 9 && value <= 1000 ? value : undefined;
 }
 
@@ -169,14 +182,23 @@ function findPropertyType(text: string): PropertyType | undefined {
   return house ? "HOUSE" : "APARTMENT";
 }
 
-/** Chambres écrites en toutes lettres seulement : « T4 » ne dit pas combien de chambres il y a. */
-function findRooms(text: string): number | undefined {
-  const counts = [
+const NUMBER_WORDS = ["deux", "trois", "quatre", "cinq", "six", "sept", "huit"];
+
+/** Seulement si le mot « chambre » est écrit : « T4 » ne dit pas combien de chambres il y a. */
+function roomCandidates(text: string): number[] {
+  const found = [
     ...Array.from(text.matchAll(/(?<![\d,.])(\d{1,2})\s*(?:grandes?\s+|belles?\s+|vraies?\s+)?chambres?(?![a-z])/gi)),
     ...Array.from(text.matchAll(/(?:nombre de chambres\s*:?|chambres[ \t]*:)\s*(\d{1,2})(?!\s*(?:m²|m2|[\d,.]))/gi))
-  ].map((m) => Number(m[1]));
-  const value = onlyValue(counts);
-  return value !== undefined && value >= 1 && value <= 10 ? value : undefined;
+  ].map((m) => ({ index: m.index!, value: Number(m[1]) }));
+  // « composé de trois chambres »
+  const words = Array.from(text.matchAll(new RegExp(`(?<![a-zà-ÿ])(${NUMBER_WORDS.join("|")})\\s+(?:grandes?\\s+|belles?\\s+)?chambres?(?![a-z])`, "gi"))).map((m) => ({
+    index: m.index!,
+    value: NUMBER_WORDS.indexOf(m[1].toLowerCase()) + 2
+  }));
+  return [...found, ...words]
+    .sort((a, b) => a.index - b.index)
+    .map((c) => c.value)
+    .filter((v) => v >= 1 && v <= 10);
 }
 
 function findBathrooms(text: string): number | undefined {
@@ -241,7 +263,16 @@ function defined(p: ParsedListing): ParsedListing {
   return Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as ParsedListing;
 }
 
+/** Lecture stricte, sans apprentissage. */
 export function parseListingText(link: string, text: string): ParsedListing {
+  return readListing(link, text).parsed;
+}
+
+/**
+ * Lecture complète : valeurs proposées, et tout ce que chaque méthode a trouvé
+ * (envoyé à la publication pour apprendre, voir siteLearning.ts).
+ */
+export function readListing(link: string, text: string, trust: SiteTrust = NO_TRUST): { parsed: ParsedListing; readings: Readings; used: UsedMethods } {
   const sourceUrl = extractListingUrl(link) ?? extractListingUrl(text) ?? undefined;
   const body = text.replace(/\r/g, "").replace(/https?:\/\/\S+/g, " ").replace(/meubl[ée]\s*\/\s*non[ -]meubl[ée]/gi, "").slice(0, 20_000);
   // Certaines adresses contiennent le type et la ville : utile si le texte n'est pas collé.
@@ -252,7 +283,21 @@ export function parseListingText(link: string, text: string): ParsedListing {
   // « proche de Lyon » ne veut pas dire « à Lyon ».
   const titlePlace = (title ?? "").replace(/(?:proche|pr[èe]s|[àa] c[ôo]t[ée]|proximit[ée]|\d+\s*(?:min(?:utes?)?|km))\s+(?:de\s+|du\s+|d['’])?[^,.\n]*/gi, " ");
   const city = place.city ?? findCityInText(titlePlace)?.city ?? findCityInText(slug)?.city;
-  const rent = findRent(body);
+  const rents = rentCandidates(body);
+  const rent = findRent(rents);
+  const head = title ?? "";
+  const readings: Readings = {
+    surfaceM2: readingsOf(findSurface(body), surfaceCandidates(body), surfaceCandidates(head)),
+    totalRentEuros: readingsOf(rent.value, rents.map((r) => r.value), rentCandidates(head).map((r) => r.value)),
+    numberOfRooms: readingsOf(onlyValue(roomCandidates(body)), roomCandidates(body), roomCandidates(head))
+  };
+  const used: UsedMethods = {};
+  const pick = (field: LearnedField) => {
+    const choice = chooseReading(field, readings, trust);
+    if (choice) used[field] = choice.method;
+    return choice?.value;
+  };
+  const totalRentEuros = pick("totalRentEuros");
   const petsNo = /animaux\s*(?:de compagnie\s*)?:?\s*(?:non|pas)(?![a-z])|pas d['’]animaux|animaux\s+(?:non\s+accept|interdit|refus)/i.test(body);
   const petsYes = /animaux\s*(?:de compagnie\s*)?:?\s*(?:accept|autoris|bienvenus|oui)/i.test(body);
   const empty = /non[ -]meubl|\bvide\b(?!-|\s+(?:sanitaire|ordures))/i.test(body);
@@ -262,10 +307,11 @@ export function parseListingText(link: string, text: string): ParsedListing {
     sourceUrl,
     source: sourceUrl ? sourceFromUrl(sourceUrl) : undefined,
     propertyType: findPropertyType(title ?? "") ?? findPropertyType(body) ?? findPropertyType(slug),
-    totalRentEuros: rent.value,
-    chargesIncluded: rent.chargesIncluded,
-    surfaceM2: findSurface(body),
-    numberOfRooms: findRooms(body),
+    totalRentEuros,
+    // Un loyer trouvé par une autre méthode ne dit rien des charges.
+    chargesIncluded: used.totalRentEuros === "sure" ? rent.chargesIncluded : undefined,
+    surfaceM2: pick("surfaceM2"),
+    numberOfRooms: pick("numberOfRooms"),
     numberOfBathrooms: findBathrooms(body),
     furnished: empty === furnished ? undefined : furnished,
     dpeRating: findDpe(body),
@@ -281,7 +327,7 @@ export function parseListingText(link: string, text: string): ParsedListing {
     parsed.title = title ?? (parsed.propertyType && city ? `${TYPE_NAMES[parsed.propertyType]} à ${city}` : undefined);
     parsed.description = summarize(parsed);
   }
-  return defined(parsed);
+  return { parsed: defined(parsed), readings, used };
 }
 
 function decodeURIComponentSafe(text: string): string {

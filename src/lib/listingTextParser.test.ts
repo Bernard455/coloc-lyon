@@ -77,7 +77,7 @@ describe("texte de l'annonce", () => {
   it("ne confond pas loyer, caution, charges et prix par personne", () => {
     expect(parseListingText("", "Caution : 2 000 €\nCharges : 200 €\nLoyer 1200 € hors charges").totalRentEuros).toBe(1200);
     expect(parseListingText("", "Soit 400 € par personne, 1600 € par mois").totalRentEuros).toBe(1600);
-    expect(parseListingText("", "Loyer : 1.450,50 € CC").totalRentEuros).toBe(1450);
+    expect(parseListingText("", "Loyer : 1.450,50 € CC").totalRentEuros).toBe(1450.5);
   });
 
   it("ne prend jamais la surface d'une pièce pour celle du logement", () => {
@@ -117,6 +117,19 @@ describe("texte de l'annonce", () => {
     expect(rent("Loyer 1400 € hors charges, dont 100 € de charges")).toMatchObject({ totalRentEuros: 1400, chargesIncluded: false });
     expect(rent("Loyer 1550 €/mois dont 150 € de charges\nDépôt de garantie\n3 100 €").totalRentEuros).toBe(1550);
     expect(rent("400 € par personne").totalRentEuros).toBeUndefined();
+  });
+
+  it("lit une annonce d'agence avec complément de loyer et centimes au point", () => {
+    const p = parseListingText("https://www.bienici.com/annonce/1", `T4 86.51m² à louer - Quartier calme.
+Cet appartement de type T4 de 86.51m² se compose d'une entrée, de trois chambre, d'une salle de bain et d'un WC.
+Loyer initial : 1 141.93 €
+Complément de loyer (justifié par la cuisine) : 96.19 €
+Provisions sur charges : 34.75€
+Loyer finale comprenant le complément de loyer et les charges : 1272.87€
+Le loyer de référence est de 11 € par m², soit pour 86.51m², un loyer de 951.61 € hors charges et complément.
+Dépôt de garantie : 1 238.12€
+Honoraires : 1 135.01 € TTC`);
+    expect(p).toMatchObject({ surfaceM2: 86.51, totalRentEuros: 1272.87, chargesIncluded: true, numberOfRooms: 3 });
   });
 
   it("n'annonce pas un équipement incertain", () => {

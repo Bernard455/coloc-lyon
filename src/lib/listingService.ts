@@ -15,6 +15,9 @@ import { computeQualityScore, detectSuspicious } from "@/lib/scoring";
 import { canManageListing, type ListingAction, type ListingActor } from "@/lib/listingPermissions";
 import { buildListingEvent, eventTypeForAction, type ListingEventType } from "@/lib/listingEvents";
 import { changedFields, statusUpdateForAction, type StatusAction } from "@/lib/listingAdmin";
+import { publicListingWhere, visibilityColumns, isListingPublic, type Visibility } from "@/lib/listingVisibility";
+import { LEARNING_WINDOW, learnSite, type ReadingRecord, type SiteTrust } from "@/lib/siteLearning";
+import { isStaffRole } from "@/lib/roles";
 import { isLikelyDuplicate } from "@/lib/dedupe";
 import { removeStoredPhotos } from "@/lib/photoStorage";
 import { evaluateFreshness } from "@/lib/listingFreshness";
@@ -88,37 +91,70 @@ async function computeQuality(data: ListingInput, excludeId?: string) {
   };
 }
 
-/** Création par un membre ou l'équipe : la personne connectée devient propriétaire. */
-export async function createListing(data: ListingInput, actor: ListingActor) {
+export interface CreateOptions {
+  visibility: Visibility;
+  /** Groupe à prévenir en premier ; l'appartenance est vérifiée par la route. */
+  groupId?: string;
+  reading?: ReadingRecord | null;
+}
+
+/**
+ * Création par un membre ou l'équipe : la personne connectée devient
+ * propriétaire. Réservée à un groupe, l'annonce entre aussi dans sa sélection.
+ */
+export async function createListing(data: ListingInput, actor: ListingActor, options: CreateOptions = { visibility: "PUBLIC" }) {
   const quality = await computeQuality(data);
+  const audience = visibilityColumns(options.visibility, options.groupId, new Date());
   const id = await prisma.$transaction(async (tx) => {
     const listing = await tx.listing.create({
       data: {
         ...listingColumnsFromInput(data),
         ...quality,
+        ...audience,
         createdById: actor.userId,
         photos: { create: data.photos.map((url, position) => ({ url, position })) },
         sourceListingId: `${MANUAL_FORM_ID_PREFIX}${randomUUID()}`,
         externalPublishedAt: new Date()
       }
     });
-    const event = buildListingEvent({ listing, type: "CREATED", actor });
+    const event = buildListingEvent({ listing, type: "CREATED", actor, metadata: { visibility: options.visibility, ...(options.reading ? { reading: options.reading } : {}) } });
     await tx.listingEvent.create({ data: { ...event, metadata: event.metadata as Prisma.InputJsonValue } });
+    if (audience.exclusiveGroupId && actor.userId) {
+      await tx.favorite.create({ data: { userId: actor.userId, listingId: listing.id, groupId: audience.exclusiveGroupId } });
+    }
     return listing.id;
   });
   return prisma.listing.findUniqueOrThrow({ where: { id } });
 }
 
-/** Annonce déjà en ligne pour le même lien, ou qui décrit très probablement le même logement. */
-export async function findExistingListing(data: ListingInput): Promise<{ id: string; title: string; sameLink: boolean } | null> {
+/** Remplissage appris pour un site, à partir de ses dernières annonces publiées. */
+export async function loadSiteTrust(site: string): Promise<SiteTrust> {
+  const events = await prisma.listingEvent.findMany({
+    where: { type: "CREATED", metadata: { path: ["reading", "site"], equals: site } },
+    orderBy: { createdAt: "desc" },
+    take: LEARNING_WINDOW,
+    select: { metadata: true }
+  });
+  return learnSite(events.map((e) => (e.metadata as { reading?: unknown } | null)?.reading));
+}
+
+/**
+ * Annonce déjà en ligne pour le même lien, ou qui décrit très probablement le
+ * même logement. Une annonce réservée à un groupe dont la personne n'est pas
+ * membre n'est pas signalée : ce serait révéler son existence.
+ */
+export async function findExistingListing(data: ListingInput, actor: ListingActor): Promise<{ id: string; title: string; sameLink: boolean } | null> {
+  const visible: Prisma.ListingWhereInput = isStaffRole(actor.role)
+    ? { status: "ACTIVE" }
+    : { status: "ACTIVE", OR: [publicListingWhere(), { createdById: actor.userId ?? "" }, { exclusiveGroupId: { in: actor.groupIds ?? [] } }] };
   const sameLink = await prisma.listing.findFirst({
-    where: { sourceUrl: data.sourceUrl, status: "ACTIVE" },
+    where: { sourceUrl: data.sourceUrl, ...visible },
     select: { id: true, title: true }
   });
   if (sameLink) return { ...sameLink, sameLink: true };
 
   const nearby = await prisma.listing.findMany({
-    where: { city: { equals: data.city, mode: "insensitive" }, numberOfRooms: data.numberOfRooms, status: "ACTIVE" },
+    where: { city: { equals: data.city, mode: "insensitive" }, numberOfRooms: data.numberOfRooms, ...visible },
     select: { id: true, title: true, description: true, latitude: true, longitude: true, totalRent: true, surfaceM2: true, numberOfRooms: true }
   });
   const candidate = { ...data, id: "", surfaceM2: data.surfaceM2 ?? null };
@@ -153,6 +189,20 @@ export async function requestRemoval(
   return { ok: true, value: { requested: true } };
 }
 
+/** L'auteur ouvre à tout le monde une annonce réservée à son groupe. Pas de retour en arrière. */
+export async function publishListing(
+  listing: { id: string; title: string; status: string; publicAt: Date | null },
+  actor: ListingActor
+): Promise<ServiceResult<{ published: true }>> {
+  if (listing.status !== "ACTIVE") return fail(409, "Cette annonce n'est plus en ligne");
+  if (isListingPublic(listing)) return fail(409, "Cette annonce est déjà visible par tout le monde");
+  await prisma.$transaction([
+    prisma.listing.update({ where: { id: listing.id }, data: visibilityColumns("PUBLIC", undefined, new Date()) }),
+    eventCreate(listing, "UPDATED", actor, null, { fields: ["publicAt"] })
+  ]);
+  return { ok: true, value: { published: true } };
+}
+
 async function loadForAction(id: string) {
   return prisma.listing.findUnique({
     where: { id },
@@ -160,10 +210,12 @@ async function loadForAction(id: string) {
   });
 }
 
-function checkRight(actor: ListingActor, action: ListingAction, listing: { status: string; createdById: string | null }) {
+function checkRight(actor: ListingActor, action: ListingAction, listing: { status: string; createdById: string | null; publicAt: Date | null; exclusiveGroupId: string | null }) {
   const right = canManageListing(actor, action, {
     status: listing.status as Parameters<typeof canManageListing>[2]["status"],
-    createdById: listing.createdById
+    createdById: listing.createdById,
+    publicAt: listing.publicAt,
+    exclusiveGroupId: listing.exclusiveGroupId
   });
   if (right.allowed) return null;
   return fail(right.reason === "Annonce introuvable" ? 404 : 403, right.reason ?? "Action non autorisée");

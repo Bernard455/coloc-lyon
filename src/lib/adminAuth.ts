@@ -32,14 +32,16 @@ export async function getCurrentRole(): Promise<AppRole> {
  * Personne qui consulte ou agit, pour les règles de listingPermissions.ts.
  * userId nul = visiteur non connecté.
  */
-export async function getCurrentActor(): Promise<{ userId: string | null; role: AppRole }> {
+export async function getCurrentActor(): Promise<{ userId: string | null; role: AppRole; groupIds: string[] }> {
   const role = await getCurrentRole();
   try {
     const session = await getServerSession(authOptions);
     const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
-    return { userId, role };
+    // Groupes : une annonce peut être réservée à l'un d'eux.
+    const memberships = userId ? await prisma.groupMember.findMany({ where: { userId }, select: { groupId: true } }) : [];
+    return { userId, role, groupIds: memberships.map((m) => m.groupId) };
   } catch {
-    return { userId: null, role };
+    return { userId: null, role, groupIds: [] };
   }
 }
 

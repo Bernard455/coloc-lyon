@@ -8,6 +8,7 @@
  */
 import type { AppRole } from "@/lib/roles";
 import { isAdminRole, isStaffRole } from "@/lib/roles";
+import { isListingPublic } from "@/lib/listingVisibility";
 
 /**
  * Statuts de visibilité. HIDDEN et ARCHIVED seront ajoutés à l'enum Prisma
@@ -60,12 +61,17 @@ export type ListingAction =
 export interface ListingActor {
   userId: string | null;
   role: AppRole;
+  /** Groupes dont la personne est membre ; absent = aucun. */
+  groupIds?: string[];
 }
 
 /** Ce dont la vérification a besoin sur l'annonce. */
 export interface ListingAccessInfo {
   status: ListingVisibilityStatus;
   createdById: string | null;
+  /** Voir listingVisibility.ts : annonce réservée à un groupe tant que publicAt n'est pas passé. */
+  publicAt: Date | null;
+  exclusiveGroupId: string | null;
 }
 
 export interface PermissionResult {
@@ -95,10 +101,15 @@ export function isListingOwner(actor: ListingActor, listing: ListingAccessInfo):
   return actor.userId !== null && listing.createdById !== null && actor.userId === listing.createdById;
 }
 
-/** Seules les annonces ACTIVE sont publiques ; staff et propriétaire voient le reste. */
-export function canViewListing(actor: ListingActor, listing: ListingAccessInfo): boolean {
-  if (listing.status === "ACTIVE") return true;
-  return isStaffRole(actor.role) || isListingOwner(actor, listing);
+/** Annonce publique, ou réservée à un groupe dont la personne est membre. */
+function isInAudience(actor: ListingActor, listing: ListingAccessInfo, now: Date): boolean {
+  return isListingPublic(listing, now) || (listing.exclusiveGroupId !== null && (actor.groupIds ?? []).includes(listing.exclusiveGroupId));
+}
+
+/** Une annonce ACTIVE est visible par son public (tout le monde ou un groupe) ; staff et propriétaire voient le reste. */
+export function canViewListing(actor: ListingActor, listing: ListingAccessInfo, now = new Date()): boolean {
+  if (isStaffRole(actor.role) || isListingOwner(actor, listing)) return true;
+  return listing.status === "ACTIVE" && isInAudience(actor, listing, now);
 }
 
 /**
@@ -113,9 +124,9 @@ export const PUBLIC_UNAVAILABLE_STATUSES: ListingVisibilityStatus[] = ["RENTED",
 export type ListingPageAccess = "full" | "unavailable" | "notFound";
 
 /** Accès à la page détail / à l'API détail d'une annonce. */
-export function listingPageAccess(actor: ListingActor, listing: ListingAccessInfo): ListingPageAccess {
-  if (canViewListing(actor, listing)) return "full";
-  if (PUBLIC_UNAVAILABLE_STATUSES.includes(listing.status)) return "unavailable";
+export function listingPageAccess(actor: ListingActor, listing: ListingAccessInfo, now = new Date()): ListingPageAccess {
+  if (canViewListing(actor, listing, now)) return "full";
+  if (PUBLIC_UNAVAILABLE_STATUSES.includes(listing.status) && isInAudience(actor, listing, now)) return "unavailable";
   return "notFound";
 }
 

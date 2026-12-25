@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { publicListingWhere } from "@/lib/listingVisibility";
 import { startOfDay } from "date-fns";
 
 // Cette page interroge la base à chaque visite plutôt qu'au moment du
@@ -8,13 +9,14 @@ import { startOfDay } from "date-fns";
 export const dynamic = "force-dynamic";
 
 async function getStats() {
+  const online = publicListingWhere();
   const [total, wholeHomes, sharedRoommate, priceAgg, surfaceAgg, todayCount] = await Promise.all([
-    prisma.listing.count({ where: { status: "ACTIVE" } }),
-    prisma.listing.count({ where: { status: "ACTIVE", propertyType: { in: ["APARTMENT", "HOUSE"] } } }),
-    prisma.listing.count({ where: { status: "ACTIVE", propertyType: "EXISTING_ROOMMATE_SHARE" } }),
-    prisma.listing.aggregate({ where: { status: "ACTIVE" }, _avg: { totalRent: true }, _min: { totalRent: true }, _max: { totalRent: true } }),
-    prisma.listing.aggregate({ where: { status: "ACTIVE" }, _avg: { surfaceM2: true } }),
-    prisma.listing.count({ where: { status: "ACTIVE", createdAt: { gte: startOfDay(new Date()) } } })
+    prisma.listing.count({ where: online }),
+    prisma.listing.count({ where: { ...online, propertyType: { in: ["APARTMENT", "HOUSE"] } } }),
+    prisma.listing.count({ where: { ...online, propertyType: "EXISTING_ROOMMATE_SHARE" } }),
+    prisma.listing.aggregate({ where: online, _avg: { totalRent: true }, _min: { totalRent: true }, _max: { totalRent: true } }),
+    prisma.listing.aggregate({ where: online, _avg: { surfaceM2: true } }),
+    prisma.listing.count({ where: { ...online, createdAt: { gte: startOfDay(new Date()) } } })
   ]);
 
   return {

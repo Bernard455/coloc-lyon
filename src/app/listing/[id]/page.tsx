@@ -10,6 +10,7 @@ import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
 import { parsePeople, pricePerPersonEuros } from "@/lib/groupRent";
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { freshnessNotice } from "@/lib/listingFreshness";
+import { isListingPublic, visibilityNotice } from "@/lib/listingVisibility";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
 
 // Lit la base et la session à chaque requête (visibilité selon la personne connectée).
@@ -30,7 +31,7 @@ async function getListing(id: string) {
   if (!listing) return null;
   const actor = await getCurrentActor();
   // Les annonces antérieures à la phase 1 n'ont pas de propriétaire (createdById nul) : équipe seulement.
-  const access = listingPageAccess(actor, { status: listing.status, createdById: listing.createdById });
+  const access = listingPageAccess(actor, listing);
   return access === "notFound" ? null : listing;
 }
 
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     title: listing.title,
     description: listing.description.slice(0, 155),
     openGraph: { images: listing.mainPhotoUrl ? [listing.mainPhotoUrl] : [] },
-    robots: isListingIndexable(listing.status) ? undefined : { index: false, follow: false }
+    robots: isListingIndexable(listing.status) && isListingPublic(listing) ? undefined : { index: false, follow: false }
   };
 }
 
@@ -54,7 +55,7 @@ export default async function ListingDetailPage({
 }) {
   const listing = await getListing(params.id);
   if (!listing) notFound();
-  const statusNotice = listingStatusNotice(listing.status) ?? freshnessNotice(listing.freshness);
+  const statusNotice = listingStatusNotice(listing.status) ?? visibilityNotice(listing) ?? freshnessNotice(listing.freshness);
   const isStaff = await isCurrentUserStaff();
 
   // Taille du groupe transmise par la recherche ; sinon une personne par chambre.

@@ -10,7 +10,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
   - avant toute commande Prisma qui touche la base : lancer `npx prisma migrate status` et vérifier que le serveur affiché contient `ep-misty-credit-agi98mqz` ; **sinon, s'arrêter et prévenir Bernard**. Ne jamais afficher les identifiants ni lire `.env` ;
   - appliquer une migration avec `npx prisma migrate deploy` (jamais de reset) après génération du SQL par `prisma migrate diff` et accord de Bernard ;
   - migrations, `db:seed`, `ingest`, Prisma Studio en écriture : **accord explicite de Bernard dans le chat**.
-- **Production** : toute migration y est appliquée **séparément**, avec accord explicite de Bernard au moment du déploiement, et **avant** de pousser le code qui utilise les nouveaux champs. Serveur de production : `ep-late-flower-aglfvmxg` (Bernard y lance lui-même les commandes). Migrations en attente pour la production : **aucune** (les 3 des phases 1 à 3 appliquées le 2026-12-22). **Ne jamais pousser `main` avec une migration non appliquée en production** : le client Prisma lit toutes les colonnes de `Listing`, donc les pages d'annonces planteraient (colonnes absentes).
+- **Production** : toute migration y est appliquée **séparément**, avec accord explicite de Bernard au moment du déploiement, et **avant** de pousser le code qui utilise les nouveaux champs. Serveur de production : `ep-late-flower-aglfvmxg` (Bernard y lance lui-même les commandes). Migrations en attente pour la production : **`20261225120000_add_listing_group_visibility`** (appliquée en dev le 2026-12-25 ; les 3 des phases 1 à 3 sont en production depuis le 2026-12-22). **Ne jamais pousser `main` avec une migration non appliquée en production** : le client Prisma lit toutes les colonnes de `Listing`, donc les pages d'annonces planteraient (colonnes absentes).
 - **Interdits** : `prisma migrate reset`, `prisma db push` (toute forme), `DROP`, suppression en masse, `git push --force`. Si `prisma migrate dev` signale un « drift » et propose un reset → **refuser et prévenir**.
 - Ne jamais lire, afficher, copier ni committer `.env` / `.env.*` (seul `.env.example` est suivi). Aucune valeur secrète dans un fichier, une réponse ou un commit.
 - **Demander validation avant** : migration de schéma, nouvelle dépendance, suppression de données, `git push`, décision d'architecture.
@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-22 : tsc propre, **189 tests / 24 fichiers** verts.
+- État de référence au 2026-12-25 : tsc propre, **207 tests / 26 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -66,7 +66,8 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - `Json` : `@default("[]")` dans le schéma, `as unknown as Type` dans le code.
 - Les listes d'annonces gardent `_count: { select: { favorites: true } }` (popularité).
 - Route ou page qui lit la base ⇒ `export const dynamic = "force-dynamic"`.
-- La recherche publique n'affiche que `status: "ACTIVE"`.
+- Toute liste publique filtre avec `publicListingWhere()` (`src/lib/listingVisibility.ts` : en ligne ET `publicAt` passé). Une annonce peut être réservée à un groupe : accès par `listingPageAccess()`, jamais par le seul statut.
+- Remplissage appris par site : `src/lib/siteLearning.ts`, bilans dans `ListingEvent.metadata.reading` (jamais le texte copié).
 
 ## 6. Sécurité et droits
 

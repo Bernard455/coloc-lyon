@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const listing = await prisma.listing.findUnique({
     where: { id: params.id },
-    select: { id: true, title: true, status: true, createdById: true }
+    select: { id: true, title: true, status: true, createdById: true, publicAt: true, exclusiveGroupId: true }
   });
   if (!listing) return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
 

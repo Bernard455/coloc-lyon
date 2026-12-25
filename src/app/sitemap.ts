@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/db";
+import { publicListingWhere } from "@/lib/listingVisibility";
 
 // Génère le sitemap dynamiquement à chaque requête plutôt qu'au moment du
 // build, pour la même raison que le dashboard (voir sa page.tsx).
@@ -9,7 +10,7 @@ const SITE_URL = process.env.NEXTAUTH_URL || "https://coloc-lyon.vercel.app";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const listings = await prisma.listing.findMany({
-    where: { status: "ACTIVE" },
+    where: publicListingWhere(),
     select: { id: true, updatedAt: true },
     take: 5000
   });

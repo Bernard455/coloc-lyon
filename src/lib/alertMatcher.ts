@@ -3,6 +3,7 @@
  * les notifications. Appelé depuis scrapers/run.ts après chaque ingestion.
  */
 import { prisma } from "@/lib/db";
+import { publicListingWhere } from "@/lib/listingVisibility";
 
 interface AlertCriteria {
   maxTotalRentEuros: number;
@@ -17,7 +18,7 @@ export async function matchNewListingsToAlerts(newListingIds: string[]) {
 
   const [alerts, listings] = await Promise.all([
     prisma.alert.findMany({ where: { active: true } }),
-    prisma.listing.findMany({ where: { id: { in: newListingIds } } })
+    prisma.listing.findMany({ where: { id: { in: newListingIds }, ...publicListingWhere() } })
   ]);
 
   for (const alert of alerts) {

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/auth-helpers";
+import { getCurrentActor } from "@/lib/adminAuth";
+import { listingPageAccess } from "@/lib/listingPermissions";
+import { canShareInGroup } from "@/lib/listingVisibility";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!membership) return NextResponse.json({ error: "Tu n'es pas membre de ce groupe" }, { status: 403 });
 
   const { listingId, note } = bodySchema.parse(await req.json());
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { status: true, createdById: true, publicAt: true, exclusiveGroupId: true }
+  });
+  if (!listing || listingPageAccess(await getCurrentActor(), listing) === "notFound") {
+    return NextResponse.json({ error: "Annonce introuvable" }, { status: 404 });
+  }
+  if (!canShareInGroup(listing, params.id)) {
+    return NextResponse.json({ error: "Ce logement est réservé à un autre groupe pour le moment." }, { status: 403 });
+  }
 
   const existing = await prisma.favorite.findFirst({
     where: { groupId: params.id, listingId },
