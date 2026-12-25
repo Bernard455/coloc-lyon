@@ -2,7 +2,7 @@
 
 Contexte complet, feuille de route et décisions : `HANDOFF.md` (hors dépôt : `C:\Users\berna\Downloads\HANDOFF.md`). Le **code est la source de vérité**.
 
-Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis toute la France). Next.js 14.2 App Router + TypeScript, Prisma 5 / PostgreSQL Neon, Auth.js (Google, sessions en base), Tailwind, Leaflet, zod, Resend (HTTP direct), Vitest. Hébergement Vercel **Hobby** (`main` = production, déploiement automatique). Développeur : Bernard, débutant, Windows + Git Bash.
+Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis toute la France). Next.js 14.2.35 App Router + TypeScript, Prisma 5 / PostgreSQL Neon, Auth.js (Google, sessions en base), Tailwind, Leaflet, zod, Resend (HTTP direct), Vitest. Hébergement Vercel **Hobby** (`main` = production, déploiement automatique). Développeur : Bernard, débutant, Windows + Git Bash.
 
 ## 1. Règles absolues (base, secrets, Git)
 
