@@ -27,6 +27,29 @@ export default async function ConfidentialitePage() {
         <li>des annonces que tu ajoutes manuellement (adresse, prix, contact du propriétaire/agence)</li>
       </ul>
 
+      <h2>Photos des logements</h2>
+      <p>
+        Quand tu ajoutes un logement ou complètes une annonce, tu peux envoyer des photos. Avant l'envoi, ton
+        navigateur les réduit et retire leurs données cachées, comme le lieu de prise de vue ou le modèle du téléphone.
+      </p>
+      <p>
+        Les photos sont enregistrées chez Vercel, notre hébergeur. Elles sont publiques : toute personne qui a
+        l'adresse d'une photo peut l'ouvrir, même si l'annonce est réservée à un groupe ou retirée du site.
+      </p>
+      <p>
+        Nous calculons aussi une empreinte de chaque photo, une suite de chiffres et de lettres qui résume l'image.
+        Elle sert uniquement à repérer les annonces en double. Elle ne sert pas à reconnaître des personnes.
+      </p>
+      <p>
+        Les photos sont gardées tant que l'annonce existe dans notre base, même si elle n'est plus affichée. Elles
+        sont effacées de notre stockage quand tu les retires de ton annonce ou quand l'équipe supprime définitivement
+        l'annonce. Des copies temporaires peuvent rester accessibles quelque temps.
+      </p>
+      <p>
+        Si une photo te montre, montre ton logement ou t'appartient, tu peux demander son retrait depuis la page{" "}
+        <a href="/contact" className="underline">Contact</a>.
+      </p>
+
       <h2>Signalement d'une annonce</h2>
       <p>
         Tu peux signaler une annonce sans compte. Nous enregistrons le motif, ton commentaire éventuel, la date et une
@@ -51,8 +74,8 @@ export default async function ConfidentialitePage() {
 
       <h2>Hébergement et sécurité</h2>
       <p>
-        Les données sont stockées sur une base PostgreSQL hébergée par Neon Inc., elle-même hébergée sur
-        l'infrastructure Vercel. L'authentification passe par Google (OAuth) — nous ne stockons jamais ton mot de
+        Les données sont stockées dans une base PostgreSQL gérée par Neon et hébergée en Allemagne, chez Amazon Web
+        Services. Les photos sont stockées chez Vercel. L'authentification passe par Google (OAuth) — nous ne stockons jamais ton mot de
         passe Google.
       </p>
 

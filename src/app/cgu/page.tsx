@@ -32,9 +32,30 @@ export default async function CGUPage() {
         <li>fournir des informations exactes et à jour, dans la mesure de tes connaissances</li>
         <li>ne pas republier en masse le contenu d'un site tiers en violation de ses conditions d'utilisation</li>
         <li>ne pas publier de contenu illégal, trompeur, diffamatoire ou frauduleux</li>
+        <li>n'envoyer que des photos que tu as prises ou que tu as l'autorisation de partager</li>
+        <li>
+          ne pas envoyer de photo où l'on voit une personne, un numéro de téléphone, un document ou une plaque
+          d'immatriculation
+        </li>
       </ul>
       <p>
         Le site se réserve le droit de retirer toute annonce ou tout compte ne respectant pas ces règles.
+      </p>
+
+      <h2>Photos</h2>
+      <p>
+        Tu gardes tes droits sur tes photos. En les envoyant, tu nous autorises gratuitement à les enregistrer, à les
+        redimensionner et à les afficher sur ce site, uniquement pour présenter le logement. Cette autorisation prend
+        fin quand la photo est supprimée du site.
+      </p>
+      <p>
+        Si le logement est déjà sur le site, tes photos peuvent compléter l'annonce existante, ajoutée par une autre
+        personne.
+      </p>
+      <p>
+        Nous pouvons retirer une photo à tout moment, notamment si elle ne respecte pas ces règles ou si une personne
+        concernée le demande. Pour signaler une photo, utilise le bouton de signalement de l'annonce ou la page{" "}
+        <a href="/contact" className="underline">Contact</a>.
       </p>
 
       <h2>Groupes privés</h2>
