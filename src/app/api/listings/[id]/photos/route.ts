@@ -21,7 +21,8 @@ const linkSchema = z.object({ sourceUrl: z.string().url().max(2000) });
  * pas. Le serveur revérifie qu'il s'agit bien du même logement (lien, ou
  * formulaire complet ressemblant).
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const actor = await getCurrentActor();
   if (!actor.userId) return NextResponse.json({ error: "Connecte-toi pour ajouter des photos" }, { status: 401 });
 

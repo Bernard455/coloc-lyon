@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus, type PermissionResult } from "@/lib/listingPermissions";
@@ -59,7 +59,8 @@ function describeMetadata(meta: Record<string, unknown>): string {
 }
 
 /** Fiche d'une annonce pour l'équipe : modification, actions de statut, historique. */
-export default function AdminListingDetailPage({ params }: { params: { id: string } }) {
+export default function AdminListingDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const [data, setData] = useState<DetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);

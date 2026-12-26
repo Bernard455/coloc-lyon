@@ -21,7 +21,8 @@ async function requireMembership(groupId: string, userId: string) {
  * déjà été partagé par n'importe quel membre, on ne crée pas de doublon et
  * on renvoie alreadyShared: true plutôt que de "toggler" quoi que ce soit.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
  * N'importe quel membre peut retirer, pas seulement celui qui l'a ajouté
  * (c'est une ressource du groupe, pas une possession individuelle).
  */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 

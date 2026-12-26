@@ -2,7 +2,7 @@
 
 Contexte complet, feuille de route et décisions : `HANDOFF.md` (hors dépôt : `C:\Users\berna\Downloads\HANDOFF.md`). Le **code est la source de vérité**.
 
-Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis toute la France). Next.js 14.2.35 App Router + TypeScript, Prisma 5 / PostgreSQL Neon, Auth.js (Google, sessions en base), Tailwind, Leaflet, zod, Resend (HTTP direct), Vitest. Hébergement Vercel **Hobby** (`main` = production, déploiement automatique). Développeur : Bernard, débutant, Windows + Git Bash.
+Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis toute la France). Next.js 15.5.31 (React 19) App Router + TypeScript, Prisma 5 / PostgreSQL Neon, Auth.js (Google, sessions en base), Tailwind, Leaflet, zod, Resend (HTTP direct), Vitest. Hébergement Vercel **Hobby** (`main` = production, déploiement automatique). Développeur : Bernard, débutant, Windows + Git Bash.
 
 ## 1. Règles absolues (base, secrets, Git)
 
@@ -57,6 +57,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - Loyer par personne : toujours `personalRentEuros()` de `src/lib/groupRent.ts` (une chambre ne se divise pas, une colocation formée se divise par ses chambres, un logement entier par le groupe). `groupSize` 1 = recherche « Seul(e) ». Villes : `src/lib/citySearch.ts`. Comparaison (4 logements au maximum) : `src/lib/comparison.ts`.
 - Argent **en centimes** en base, **en euros** dans les DTO. Équipements **tri-état** (`true` / `false` / `null` = inconnu ; les filtres ne gardent que `true`).
 - Modifications **incrémentales** : ne pas réécrire ce qui marche. Une migration `snake_case` par fonctionnalité.
+- Next.js 15 : `params`, `searchParams`, `cookies()` et `headers()` sont des promesses (`await`, ou `use()` dans un composant client).
 - `"use client"` seulement si nécessaire ; une page qui lit la base sans interactivité est un composant serveur.
 - **Trois endroits construisent un DTO d'annonce** : `src/lib/listingDTO.ts`, `toDTO` dans `src/app/api/listings/route.ts`, `src/app/listing/[id]/page.tsx` (Prisma direct). Les modifier ensemble.
 

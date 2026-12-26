@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { PermissionResult } from "@/lib/listingPermissions";
@@ -10,7 +10,8 @@ import type { PermissionResult } from "@/lib/listingPermissions";
 type OwnListing = Omit<ListingFormInitial, "photos"> & { photos: { url: string }[] };
 
 /** Modification d'une annonce par la personne qui l'a ajoutée. */
-export default function EditMyListingPage({ params }: { params: { id: string } }) {
+export default function EditMyListingPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const [listing, setListing] = useState<OwnListing | null>(null);
   const [error, setError] = useState<string | null>(null);

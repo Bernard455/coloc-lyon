@@ -36,7 +36,8 @@ async function getListing(id: string) {
   return access === "notFound" ? null : listing;
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const listing = await getListing(params.id);
   if (!listing) return { title: "Annonce introuvable", robots: { index: false } };
   return {
@@ -47,13 +48,11 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function ListingDetailPage({
-  params,
-  searchParams
-}: {
-  params: { id: string };
-  searchParams: { colocs?: string | string[] };
+export default async function ListingDetailPage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ colocs?: string | string[] }>;
 }) {
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const listing = await getListing(params.id);
   if (!listing) notFound();
   const statusNotice = listingStatusNotice(listing.status) ?? visibilityNotice(listing) ?? freshnessNotice(listing.freshness);

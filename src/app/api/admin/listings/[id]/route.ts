@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 const forbidden = () => NextResponse.json({ error: "Accès réservé à l'équipe" }, { status: 403 });
 
 /** GET /api/admin/listings/[id] — annonce complète + historique + droits de la personne connectée. */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) return forbidden();
 
   const listing = await prisma.listing.findUnique({
@@ -45,7 +46,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 /** PATCH /api/admin/listings/[id] — modification complète (même format que la création). */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) return forbidden();
   const body = await req.json().catch(() => null);
   const parsed = listingInputSchema.safeParse(body);
@@ -69,7 +71,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 const deleteSchema = z.object({ reason: actionReasonSchema });
 
 /** DELETE /api/admin/listings/[id] — suppression définitive (admin ; modérateur si déjà archivée). */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) return forbidden();
   const parsed = deleteSchema.safeParse((await req.json().catch(() => null)) ?? {});
   if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });

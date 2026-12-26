@@ -10,7 +10,8 @@ const patchSchema = z.object({
   archived: z.boolean().optional()
 });
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) {
     return NextResponse.json({ error: "Accès réservé aux administrateurs" }, { status: 403 });
   }

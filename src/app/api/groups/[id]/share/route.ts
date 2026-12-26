@@ -21,7 +21,8 @@ async function requireMembership(groupId: string, userId: string) {
  * groupe (par toi ou par n'importe quel autre membre), ne crée pas de
  * doublon et le signale plutôt que de "dé-partager" silencieusement.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
@@ -64,7 +65,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
  * quel membre peut retirer un favori partagé, pas seulement celui qui
  * l'a ajouté (esprit collaboratif du groupe).
  */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 

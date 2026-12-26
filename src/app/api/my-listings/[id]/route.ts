@@ -27,14 +27,16 @@ async function loadOwn(id: string) {
 }
 
 /** GET — données du formulaire de modification. */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const own = await loadOwn(params.id);
   if (!own) return notFound();
   return NextResponse.json({ listing: own.listing, edit: canManageListing(own.actor, "edit", own.listing) });
 }
 
 /** PATCH — modification par l'auteur (droits revérifiés par updateListing, journalisée). */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const own = await loadOwn(params.id);
   if (!own) return notFound();
   const body = await req.json().catch(() => null);
@@ -68,7 +70,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 const requestSchema = z.object({ request: z.enum([...REMOVAL_REQUESTS, "PUBLISH"]) });
 
 /** POST — { request } : rendre publique, ou demande à l'équipe (« plus disponible » ou retrait), l'annonce restant en ligne. */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const own = await loadOwn(params.id);
   if (!own) return notFound();
   const parsed = requestSchema.safeParse(await req.json().catch(() => null));

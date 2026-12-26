@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * - annonce réservée à un groupe : 404 hors du groupe ;
  * - annonce louée ou expirée : renvoyée avec `available: false`.
  */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const listing = await prisma.listing.findUnique({
     where: { id: params.id },
     include: {

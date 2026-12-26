@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({ status: z.enum(["RESOLVED", "DISMISSED"]) });
 
 /** PATCH /api/admin/reports/[id] — marque un signalement « traité » ou « rejeté ». L'annonce n'est pas modifiée. */
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) {
     return NextResponse.json({ error: "Accès réservé à l'équipe" }, { status: 403 });
   }

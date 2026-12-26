@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * Ne change jamais le statut de l'annonce : il alimente la file
  * /admin/signalements.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const parsed = reportInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Signalement invalide" }, { status: 400 });
   // Robot : même réponse qu'un succès, mais rien n'est enregistré.

@@ -17,7 +17,8 @@ const bodySchema = z.object({
  * "archive" | "markUnavailable" | "confirmAvailable", reason? }. Droits vérifiés par la matrice
  * (canManageListing), événement journalisé dans la même transaction.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!(await isCurrentUserStaff())) {
     return NextResponse.json({ error: "Accès réservé à l'équipe" }, { status: 403 });
   }

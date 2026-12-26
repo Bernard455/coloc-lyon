@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { HouseIllustration } from "@/components/HouseIllustration";
 import { ListingCard } from "@/components/ListingCard";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -36,7 +36,8 @@ interface GroupDetail {
 const MAX_PEOPLE = 8;
 const STEP = "grid h-11 w-11 place-items-center rounded-full border-2 border-brand-500 text-xl font-bold text-brand-500 disabled:opacity-40 dark:text-brand-300";
 
-export default function GroupDetailPage({ params }: { params: { id: string } }) {
+export default function GroupDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);

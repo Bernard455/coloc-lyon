@@ -8,7 +8,8 @@ import { hideEmail } from "@/lib/groupView";
 export const dynamic = "force-dynamic";
 
 /** GET /api/groups/[id] — détails d'un groupe : membres + favoris partagés. Vérifie l'appartenance. */
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
 
