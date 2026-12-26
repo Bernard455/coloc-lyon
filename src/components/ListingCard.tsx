@@ -45,7 +45,6 @@ export function ListingCard({
       : listing.numberOfRooms > 1 ? `logement de ${listing.numberOfRooms} chambres` : null,
     listing.numberOfBathrooms ? `${listing.numberOfBathrooms} SdB` : null,
     listing.dpeRating ? `DPE ${listing.dpeRating}` : null,
-    listing.distanceMetroM !== null && listing.distanceMetroM !== undefined ? `métro à ${listing.distanceMetroM} m` : null,
     ...getPresentAmenities(listing.amenities).map((a) => a.label.toLowerCase())
   ].filter(Boolean);
 
@@ -84,9 +83,9 @@ export function ListingCard({
             onClick={() => onToggleFavorite(listing.id)}
             aria-pressed={isFavorite}
             aria-label={`${isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"} : ${listing.title}`}
-            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white transition motion-safe:hover:scale-110"
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white shadow-card transition motion-safe:hover:scale-110"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-[22px] w-[22px] stroke-ink ${isFavorite ? "fill-accent" : "fill-none"}`} strokeWidth="2" strokeLinejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-[22px] w-[22px] stroke-ink ${isFavorite ? "fill-accent motion-safe:animate-pop" : "fill-none"}`} strokeWidth="2" strokeLinejoin="round">
               <path d="M12 20.5S3.5 15.4 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.1-8.5 11.2-8.5 11.2z" />
             </svg>
           </button>

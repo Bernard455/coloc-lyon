@@ -15,7 +15,6 @@ const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = 
   { label: "Chambres", get: (l) => l.numberOfRooms },
   { label: "Une chambre pour chacun ?", get: (l) => l.rooms ?? "—" },
   { label: "DPE", get: (l) => l.dpeRating ?? "—" },
-  { label: "Métro", get: (l) => (l.distanceMetroM !== null ? `${l.distanceMetroM} m` : "—") },
   { label: "Quartier", get: (l) => l.neighborhood ?? "—" }
 ];
 

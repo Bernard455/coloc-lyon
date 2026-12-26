@@ -50,11 +50,13 @@ const config: Config = {
       },
       keyframes: {
         rise: { from: { opacity: "0", transform: "translateY(16px)" } },
+        pop: { "0%": { transform: "scale(0.6)" }, "55%": { transform: "scale(1.25)" }, "100%": { transform: "scale(1)" } },
         fadeIn: { from: { opacity: "0", transform: "translateY(4px)" }, to: { opacity: "1", transform: "translateY(0)" } }
       },
       animation: {
         fadeIn: "fadeIn 0.25s ease-out",
-        rise: "rise 0.45s ease-out both"
+        rise: "rise 0.45s ease-out both",
+        pop: "pop 0.4s ease-out"
       }
     }
   },

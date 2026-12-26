@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
+import { CompareBar } from "@/components/CompareBar";
 import { HouseIllustration } from "@/components/HouseIllustration";
 import { ListingCard } from "@/components/ListingCard";
+import { SelectionToolbar } from "@/components/SelectionToolbar";
 import { SiteHeader } from "@/components/SiteHeader";
-import { COMPARE_FULL, MAX_COMPARED, toggleCompared } from "@/lib/comparison";
-import { displayName, initials, inviteLink, SELECTION_SORT_LABELS, sortSelection, type SelectionSort } from "@/lib/groupView";
+import { toggleCompared } from "@/lib/comparison";
+import { displayName, initials, inviteLink, sortSelection, type SelectionSort } from "@/lib/groupView";
 import { listingToDTO } from "@/lib/listingDTO";
 import { visibilityNotice } from "@/lib/listingVisibility";
+import { MAX_GROUP_SIZE } from "@/types/listing";
 
 interface Person {
   id: string;
@@ -33,8 +36,6 @@ interface GroupDetail {
   favorites: SharedFavorite[];
 }
 
-const MAX_PEOPLE = 8;
-const STEP = "grid h-11 w-11 place-items-center rounded-full border-2 border-brand-500 text-xl font-bold text-brand-500 disabled:opacity-40 dark:text-brand-300";
 
 export default function GroupDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
@@ -97,7 +98,7 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
     );
   }
 
-  const count = people ?? Math.min(MAX_PEOPLE, Math.max(2, group.members.length));
+  const count = people ?? Math.min(MAX_GROUP_SIZE, Math.max(2, group.members.length));
   const items = sortSelection(
     group.favorites.map((f) => ({
       ...f,
@@ -163,19 +164,7 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
             </div>
           ) : (
             <>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl2 bg-brand-50 px-5 py-4 text-ink dark:bg-gray-800 dark:text-gray-100">
-                <div className="flex items-center gap-3">
-                  <span className="font-semibold" aria-live="polite">Loyer pour {count} colocataires</span>
-                  <button type="button" aria-label="Un colocataire de moins" disabled={count <= 2} onClick={() => setPeople(count - 1)} className={STEP}>−</button>
-                  <button type="button" aria-label="Un colocataire de plus" disabled={count >= MAX_PEOPLE} onClick={() => setPeople(count + 1)} className={STEP}>+</button>
-                </div>
-                <label className="flex items-center gap-3 font-semibold">
-                  Trier
-                  <select value={sort} onChange={(e) => setSort(e.target.value as SelectionSort)} className="min-h-[44px] rounded-full border-2 border-brand-200 bg-white px-4 text-ink">
-                    {Object.entries(SELECTION_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-              </div>
+              <SelectionToolbar people={count} minPeople={2} onPeople={setPeople} sort={sort} onSort={setSort} />
 
               <ul className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map((f) => (
@@ -207,12 +196,7 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
           )}
         </div>
 
-        {compared.length > 0 && (
-          <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl2 bg-ink px-6 py-4 text-white shadow-search">
-            <p role="status" className="font-semibold">{compared.length === 1 ? "Choisis un deuxième logement" : compared.length === MAX_COMPARED ? COMPARE_FULL : `${compared.length} logements choisis`}</p>
-            {compared.length > 1 && <Link href={`/comparateur?ids=${compared.join(",")}&colocs=${count}`} className="btn-accent">Comparer</Link>}
-          </div>
-        )}
+        <CompareBar ids={compared} people={count} />
       </main>
     </>
   );
