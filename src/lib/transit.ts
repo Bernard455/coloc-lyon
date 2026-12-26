@@ -10,11 +10,12 @@ export type TransitStop = [TransitMode, string, string, number, number];
 export interface TransitArea {
   source: string;
   url: string;
+  licence: string;
   updatedAt: string;
-  /** Débuts de code postal couverts, par exemple « 93 » ou « 69001 ». */
-  postalPrefixes: string[];
+  /** Départements entièrement couverts. Sinon, on regarde si un arrêt est assez près. */
+  postalPrefixes?: string[];
   /** Ce que la liste contient, pour ne pas laisser croire qu'il n'y a pas de bus. */
-  modes: string;
+  modes: string[];
   stops: TransitStop[];
 }
 
@@ -29,14 +30,16 @@ export interface TransitLine {
 
 export interface NearbyTransit {
   lines: TransitLine[];
-  /** null = cette commune n'a pas encore de liste : on ne sait pas, ce n'est pas « rien ». */
-  area: Pick<TransitArea, "source" | "url" | "updatedAt" | "modes"> | null;
+  /** Vide = pas encore de liste pour cette commune : on ne sait pas, ce n'est pas « rien ». */
+  areas: Pick<TransitArea, "source" | "url" | "licence" | "updatedAt" | "modes">[];
 }
 
 /** Métro, RER, train, tram : on accepte de marcher un quart d'heure. */
 export const RAIL_RADIUS_M = 1200;
 export const BUS_RADIUS_M = 500;
-const MAX_RAIL_LINES = 4;
+/** Un réseau couvre une commune s'il a un arrêt, même de bus, à cette distance du logement. */
+const COVERED_WITHIN_M = 3000;
+const MAX_RAIL_LINES = 5;
 const MAX_BUS_LINES = 3;
 
 const MODE_LABELS: Record<TransitMode, string> = {
@@ -77,19 +80,29 @@ export function nearestLines(lines: TransitLine[]): TransitLine[] {
   return [...rail, ...sorted.filter((l) => l.mode === "BUS" && l.distanceM <= BUS_RADIUS_M).slice(0, MAX_BUS_LINES)];
 }
 
-/** Pour chaque ligne, son arrêt le plus proche du logement. */
+/** Pour chaque ligne, son arrêt le plus proche du logement, tous réseaux confondus. */
 export function findTransit(home: { latitude: number; longitude: number; postalCode: string }, areas: TransitArea[]): NearbyTransit {
-  const area = areas.find((a) => a.postalPrefixes.some((p) => home.postalCode.trim().startsWith(p)));
-  if (!area) return { lines: [], area: null };
-
   const nearest = new Map<string, TransitLine>();
-  for (const [mode, line, stop, latitude, longitude] of area.stops) {
-    const distanceM = metersBetween(home.latitude, home.longitude, latitude, longitude);
-    if (distanceM > RAIL_RADIUS_M) continue;
-    const key = `${mode}:${line}`;
-    const known = nearest.get(key);
-    if (!known || distanceM < known.distanceM) nearest.set(key, { mode, line, stop, distanceM });
+  const covering: NearbyTransit["areas"] = [];
+
+  for (const area of areas) {
+    let covered = area.postalPrefixes?.some((p) => home.postalCode.trim().startsWith(p)) ?? false;
+    for (const [mode, line, stop, latitude, longitude] of area.stops) {
+      const distanceM = metersBetween(home.latitude, home.longitude, latitude, longitude);
+      if (distanceM <= COVERED_WITHIN_M) covered = true;
+      if (distanceM > RAIL_RADIUS_M) continue;
+      const key = `${mode}:${line}`;
+      const known = nearest.get(key);
+      if (!known || distanceM < known.distanceM) nearest.set(key, { mode, line, stop, distanceM });
+    }
+    const { source, url, licence, updatedAt, modes } = area;
+    if (covered) covering.push({ source, url, licence, updatedAt, modes });
   }
-  const { source, url, updatedAt, modes } = area;
-  return { lines: nearestLines(Array.from(nearest.values())), area: { source, url, updatedAt, modes } };
+  return { lines: nearestLines(Array.from(nearest.values())), areas: covering };
+}
+
+/** « métro, tram ni bus », pour dire précisément ce qui a été cherché. */
+export function searchedModes(areas: NearbyTransit["areas"]): string {
+  const modes = Array.from(new Set(areas.flatMap((a) => a.modes)));
+  return modes.length < 2 ? modes.join("") : `${modes.slice(0, -1).join(", ")} ni ${modes[modes.length - 1]}`;
 }

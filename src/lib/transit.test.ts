@@ -1,20 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { distanceLabel, findTransit, metersBetween, nearestLines, transitLabel, type TransitArea, type TransitLine, type TransitStop } from "./transit";
+import { distanceLabel, findTransit, metersBetween, nearestLines, searchedModes, transitLabel, type TransitArea, type TransitLine, type TransitStop } from "./transit";
 import { nearbyTransit, TRANSIT_AREAS } from "./transitAreas";
 
 const line = (mode: TransitLine["mode"], name: string, distanceM: number): TransitLine => ({ mode, line: name, stop: "Arrêt", distanceM });
 
 describe("transports proches, données réelles", () => {
   it("trouve les métros 13 et 14, le RER D puis le RER B à Saint-Denis Pleyel", () => {
-    const { lines, area } = nearbyTransit({ latitude: 48.918, longitude: 2.3464, postalCode: "93200" });
+    const { lines, areas } = nearbyTransit({ latitude: 48.918, longitude: 2.3464, postalCode: "93200" });
     expect(lines.map(transitLabel)).toEqual(["Métro 14", "RER D", "Métro 13", "RER B"]);
     expect(lines[0]).toMatchObject({ stop: "Saint-Denis Pleyel" });
     expect(lines[0].distanceM).toBeLessThan(100);
-    expect(area?.source).toBe("Île-de-France Mobilités");
+    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités"]);
+  });
+
+  it("trouve les réseaux des grandes villes, et les bus autour", () => {
+    const near = (latitude: number, longitude: number) => nearbyTransit({ latitude, longitude, postalCode: "00000" }).lines.map(transitLabel);
+    expect(near(50.631, 3.0605)).toEqual(["Métro 1", "Métro 2", "Tram"]);
+    expect(near(48.1098, -1.6795)).toEqual(["Métro a", "Métro b"]);
+    expect(near(48.5836, 7.7446).sort()).toEqual(["Tram A", "Tram B", "Tram C", "Tram D", "Tram F"]);
+    expect(near(48.024, -1.746)).toContain("Bus C7");
   });
 
   it("dit « pas encore » hors des villes couvertes, au lieu de « rien »", () => {
-    expect(nearbyTransit({ latitude: 45.755, longitude: 4.842, postalCode: "69003" })).toEqual({ lines: [], area: null });
+    expect(nearbyTransit({ latitude: 44.35, longitude: 2.57, postalCode: "12000" })).toEqual({ lines: [], areas: [] });
   });
 
   it("ne contient que des arrêts bien formés", () => {
@@ -32,7 +40,7 @@ describe("transports proches, données réelles", () => {
 describe("choix des lignes", () => {
   const LAT = 45;
   const at = (mode: TransitStop[0], name: string, meters: number): TransitStop => [mode, name, `${name} ${meters}`, LAT + meters / 111_195, 4];
-  const area = (stops: TransitStop[]): TransitArea => ({ source: "Test", url: "", updatedAt: "", postalPrefixes: ["01"], modes: "", stops });
+  const area = (stops: TransitStop[]): TransitArea => ({ source: "Test", url: "", licence: "", updatedAt: "", modes: ["tram", "bus"], stops });
   const home = { latitude: LAT, longitude: 4, postalCode: "01000" };
 
   it("garde l'arrêt le plus proche de chaque ligne", () => {
@@ -45,8 +53,15 @@ describe("choix des lignes", () => {
     expect(findTransit(home, [area([at("BUS", "35", 120), at("METRO", "B", 300)])]).lines.map(transitLabel)).toEqual(["Métro B"]);
   });
 
+  it("reconnaît une commune couverte même sans arrêt tout près", () => {
+    const far = findTransit(home, [area([at("BUS", "35", 2500)])]);
+    expect(far.lines).toEqual([]);
+    expect(searchedModes(far.areas)).toBe("tram ni bus");
+    expect(findTransit(home, [area([at("BUS", "35", 4000)])]).areas).toEqual([]);
+  });
+
   it("limite le nombre de lignes affichées", () => {
-    expect(nearestLines(["1", "2", "3", "4", "5"].map((n) => line("METRO", n, 200))).map((l) => l.line)).toEqual(["1", "2", "3", "4"]);
+    expect(nearestLines(["1", "2", "3", "4", "5", "6"].map((n) => line("METRO", n, 200))).map((l) => l.line)).toEqual(["1", "2", "3", "4", "5"]);
     expect(nearestLines(["1", "2", "3", "4"].map((n) => line("BUS", n, 200)))).toHaveLength(3);
   });
 

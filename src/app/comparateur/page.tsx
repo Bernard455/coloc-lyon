@@ -52,7 +52,7 @@ export default function ComparatorPage() {
           surfaceEach: surfacePerPerson(r.listing, people),
           // Sans taille de groupe dans l'adresse, on ne peut pas répondre.
           rooms: parsePositiveNumber(params.get("colocs")) ? roomVerdict(r.listing, people) : null,
-          transit: r.transit ?? { lines: [], area: null },
+          transit: r.transit ?? { lines: [], areas: [] },
           available: r.available !== false
         });
       }
