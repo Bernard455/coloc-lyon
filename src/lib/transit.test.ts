@@ -19,6 +19,8 @@ describe("transports proches, données réelles", () => {
     expect(near(48.1098, -1.6795)).toEqual(["Métro a", "Métro b"]);
     expect(near(48.5836, 7.7446).sort()).toEqual(["Tram A", "Tram B", "Tram C", "Tram D", "Tram F"]);
     expect(near(48.024, -1.746)).toContain("Bus C7");
+    const lyon = near(45.7537, 4.847);
+    expect(lyon).toEqual(expect.arrayContaining(["Métro B", "Métro D", "Tram T1"]));
   });
 
   it("dit « pas encore » hors des villes couvertes, au lieu de « rien »", () => {

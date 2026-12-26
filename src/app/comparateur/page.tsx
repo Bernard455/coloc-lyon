@@ -87,6 +87,7 @@ export default function ComparatorPage() {
                 {listings.map((l) => (
                   <th key={l.id} className={`min-w-[150px] p-3 text-left align-top font-semibold ${l.available ? "" : "text-gray-400"}`}>
                     <a href={`/listing/${l.id}`} className="hover:underline">{l.title}</a>
+                    <span className="mt-1 block font-bold text-brand-600 dark:text-brand-300">{l.city}</span>
                     {!l.available && <span className="badge-warning ml-2 badge">Plus disponible</span>}
                   </th>
                 ))}
