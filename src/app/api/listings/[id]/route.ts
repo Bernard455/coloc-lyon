@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentActor } from "@/lib/adminAuth";
 import { listingToDTO } from "@/lib/listingDTO";
 import { listingPageAccess } from "@/lib/listingPermissions";
+import { nearbyTransit } from "@/lib/transitAreas";
 
 // Lit la base et la session à chaque appel.
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
 
   return NextResponse.json({
     listing: listingToDTO(listing),
+    transit: nearbyTransit(listing),
     status: listing.status,
     available: listing.status === "ACTIVE"
   });

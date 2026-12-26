@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TransitCredit, TransitLines } from "@/components/TransitLines";
 import { readComparedIds } from "@/lib/comparison";
 import { parsePeople, parsePositiveNumber, personalRentEuros, roomVerdict, surfacePerPerson } from "@/lib/groupRent";
+import type { NearbyTransit } from "@/lib/transit";
 import type { ListingDTO } from "@/types/listing";
 
-type ComparedListing = ListingDTO & { available: boolean; surfaceEach: number | null; rooms: string | null };
+type ComparedListing = ListingDTO & { available: boolean; surfaceEach: number | null; rooms: string | null; transit: NearbyTransit };
 
 const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = [
   { label: "Prix total", get: (l) => `${l.totalRentEuros} €/mois` },
@@ -15,11 +17,13 @@ const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = 
   { label: "Chambres", get: (l) => l.numberOfRooms },
   { label: "Une chambre pour chacun ?", get: (l) => l.rooms ?? "—" },
   { label: "DPE", get: (l) => l.dpeRating ?? "—" },
+  { label: "Transports en commun", get: (l) => <TransitLines transit={l.transit} /> },
   { label: "Quartier", get: (l) => l.neighborhood ?? "—" }
 ];
 
 interface DetailResponse {
   listing?: ListingDTO;
+  transit?: NearbyTransit;
   available?: boolean;
 }
 
@@ -48,6 +52,7 @@ export default function ComparatorPage() {
           surfaceEach: surfacePerPerson(r.listing, people),
           // Sans taille de groupe dans l'adresse, on ne peut pas répondre.
           rooms: parsePositiveNumber(params.get("colocs")) ? roomVerdict(r.listing, people) : null,
+          transit: r.transit ?? { lines: [], area: null },
           available: r.available !== false
         });
       }
@@ -100,6 +105,7 @@ export default function ComparatorPage() {
           </table>
         </div>
       )}
+      <TransitCredit transits={listings.map((l) => l.transit)} />
     </main>
   );
 }

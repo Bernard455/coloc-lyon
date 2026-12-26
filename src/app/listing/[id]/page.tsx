@@ -3,6 +3,8 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { jsonForScript } from "@/lib/safeJson";
+import { TransitCredit, TransitLines } from "@/components/TransitLines";
+import { nearbyTransit } from "@/lib/transitAreas";
 import { ShareListingButton } from "@/components/ShareListingButton";
 import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
@@ -65,6 +67,7 @@ export default async function ListingDetailPage(props: {
   const sharers = rentSharers(listing, people);
   const surfaceEach = surfacePerPerson(listing, people);
   const popularity = getPopularityInfo(listing._count?.favorites ?? 0);
+  const transit = nearbyTransit(listing);
   const amenityFlags = amenityFlagsFromListing(listing);
 
   const jsonLd = {
@@ -166,6 +169,12 @@ export default async function ListingDetailPage(props: {
               );
             })}
           </ul>
+
+          <h2 className="mb-2 font-semibold">Transports en commun</h2>
+          <div className="mb-6 text-sm">
+            <TransitLines transit={transit} />
+            <TransitCredit transits={[transit]} />
+          </div>
 
           <h2 className="mb-2 font-semibold">Description</h2>
           <p className="mb-6 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300">{listing.description}</p>
