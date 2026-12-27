@@ -9,6 +9,36 @@ import { createInterface } from "node:readline";
 import { writeArea } from "./transit-area.mjs";
 
 const NETWORKS = {
+  bordeaux: {
+    source: "TBM, Bordeaux Métropole",
+    url: "https://transport.data.gouv.fr/datasets/offres-de-services-bus-tram-et-scolaire-au-format-gtfs-netex-gtfs-rt-siri-lite",
+    licence: "Licence Ouverte",
+    // Nuit, scolaires, remplacement du tram, navettes de spectacle.
+    skip: /^(N\d+|S\d+|Bus [A-F]|Arena)$/
+  },
+  marseille: {
+    source: "RTM, Métropole Aix-Marseille-Provence",
+    url: "https://transport.data.gouv.fr/datasets/reseaux-de-transports-en-commun-de-la-metropole-daix-marseille-provence-et-des-bouches-du-rhone",
+    licence: "Licence Ouverte 2.0",
+    // Nuit et soirée (500), scolaires, remplacement du métro.
+    skip: /^(N\d+|S\d+|5\d\d|BM\d\w?)$/,
+    rename: (mode, line) => (mode === "METRO" ? line.replace(/^M/, "") : line)
+  },
+  nantes: {
+    source: "Naolib, Nantes Métropole",
+    url: "https://transport.data.gouv.fr/datasets/reseau-de-transports-collectifs-naolib",
+    licence: "Licence Ouverte 2.0",
+    // Nuit et remplacement du tram 1. « NA », la navette de l'aéroport, est gardée.
+    skip: /^(N[CNOS]|1B)$/,
+    rename: (mode, line) => (line === "NA" ? "Aéroport" : line)
+  },
+  toulouse: {
+    source: "Tisséo, Toulouse",
+    url: "https://transport.data.gouv.fr/datasets/tisseo-reseau-transport-urbain-toulousain",
+    licence: "ODbL",
+    skip: /^CIMTR$/,
+    rename: (mode, line) => ({ AERO: "Aéroport", VILLE: "Centre-ville", TELEO: "Téléo" })[line] ?? line
+  },
   lille: {
     source: "ilévia, Métropole Européenne de Lille",
     url: "https://transport.data.gouv.fr/datasets/ilevia-localisation-des-arrets-bus-metro-et-tram-gtfs",
@@ -73,6 +103,8 @@ if (!network || !folder) throw new Error(`Usage : node scripts/transit-gtfs.mjs 
 
 const lines = new Map();
 await each(folder, "routes.txt", ["route_id", "route_short_name", "route_type"], (id, shortName, type) => {
+  // Les bateaux (4) ne sont pas affichés.
+  if (type === "4") return;
   const mode = MODES[type];
   if (!mode) throw new Error(`Type de ligne inconnu : ${type}`);
   if (!network.skip.test(shortName)) lines.set(id, { mode, name: network.rename?.(mode, shortName) ?? shortName });

@@ -19,6 +19,11 @@ describe("transports proches, données réelles", () => {
     expect(near(48.1098, -1.6795)).toEqual(["Métro a", "Métro b"]);
     expect(near(48.5836, 7.7446).sort()).toEqual(["Tram A", "Tram B", "Tram C", "Tram D", "Tram F"]);
     expect(near(48.024, -1.746)).toContain("Bus C7");
+    expect(near(43.6057, 1.4487)).toEqual(["Métro A", "Métro B"]);
+    expect(near(43.5622, 1.4631)).toContain("Câble Téléo");
+    expect(near(44.8449, -0.5733)).toEqual(expect.arrayContaining(["Tram B", "Tram C", "Tram D"]));
+    expect(near(47.2133, -1.558).sort()).toEqual(["Tram 1", "Tram 2", "Tram 3"]);
+    expect(near(43.2858, 5.3838)).toEqual(expect.arrayContaining(["Métro 1", "Métro 2", "Tram T3"]));
     const lyon = near(45.7537, 4.847);
     expect(lyon).toEqual(expect.arrayContaining(["Métro B", "Métro D", "Tram T1"]));
   });
