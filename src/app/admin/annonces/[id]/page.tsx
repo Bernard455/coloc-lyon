@@ -2,6 +2,8 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ADMIN_FIELD, AdminPage } from "@/components/AdminPage";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus, type PermissionResult } from "@/lib/listingPermissions";
 import { STATUS_ACTIONS, STATUS_ACTION_LABELS, type StatusAction } from "@/lib/listingAdmin";
@@ -107,6 +109,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
     setReason("");
     setNotice(action === "confirmAvailable" ? "Annonce confirmée : toujours disponible." : `Action effectuée : ${STATUS_ACTION_LABELS[action]}.`);
     load();
+    router.refresh(); // compteurs du menu
   }
 
   async function deleteForever() {
@@ -127,124 +130,100 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
       return;
     }
     router.push("/admin/annonces");
+    router.refresh();
   }
+
+const back = <Link href="/admin/annonces" className="btn-outline">Toutes les annonces</Link>;
 
   if (error && !data) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <a href="/admin/annonces" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Toutes les annonces</a>
-        <p className="text-red-600">{error}</p>
-      </main>
+      <AdminPage title="Annonce" action={back}>
+        <p role="alert" className="badge-danger rounded-2xl p-4 font-semibold">{error}</p>
+      </AdminPage>
     );
   }
-  if (!data) return <main className="mx-auto max-w-3xl px-4 py-8 text-ink-muted">Chargement…</main>;
+  if (!data) return <AdminPage title="Annonce" action={back}><p className="text-ink-muted">Chargement…</p></AdminPage>;
 
   const { listing, events, permissions } = data;
   const initial: ListingFormInitial = { ...listing, photos: listing.photos.map((p) => p.url) };
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <a href="/admin/annonces" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Toutes les annonces</a>
-
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{listing.title}</h1>
-          <p className="text-sm text-ink-muted">
-            <span className={`badge ${listing.status === "ACTIVE" ? "badge-success" : listing.status === "SUSPICIOUS" ? "badge-danger" : "badge-warning"}`}>
-              {LISTING_STATUS_LABELS[listing.status]}
-            </span>{" "}
-            · Propriétaire : {listing.createdBy ? listing.createdBy.name ?? listing.createdBy.email : "aucun (équipe seulement)"}
-            {" "}· {listing._count.favorites} favori{listing._count.favorites > 1 ? "s" : ""}
-          </p>
-          {listing.status === "ACTIVE" && (
-            <p className="mt-1 text-sm text-ink-muted">
-              Fiabilité : <span className={`badge ${listing.freshness === "OK" ? "badge-success" : "badge-warning"}`}>{FRESHNESS_LABELS[listing.freshness]}</span>{" "}
-              · {listing.lastVerifiedAt ? `Confirmée le ${new Date(listing.lastVerifiedAt).toLocaleDateString("fr-FR")}` : "Jamais confirmée"}
-            </p>
-          )}
-        </div>
-        <a href={`/listing/${listing.id}`} className="btn-secondary text-sm">Voir la page publique</a>
+    <AdminPage title={listing.title} action={<div className="flex flex-wrap gap-2">{back}<Link href={`/listing/${listing.id}`} className="btn-outline">Voir la page publique</Link></div>}>
+      <div className="mb-6 space-y-2">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className={`badge text-sm ${listing.status === "ACTIVE" ? "badge-success" : listing.status === "SUSPICIOUS" ? "badge-danger" : "badge-warning"}`}>{LISTING_STATUS_LABELS[listing.status]}</span>
+          {listing.status === "ACTIVE" && <span className={`badge text-sm ${listing.freshness === "OK" ? "badge-success" : "badge-warning"}`}>{FRESHNESS_LABELS[listing.freshness]}</span>}
+          <span>{listing._count.favorites} favori{listing._count.favorites > 1 ? "s" : ""}</span>
+        </p>
+        <p className="text-ink-muted">
+          Ajoutée par {listing.createdBy ? listing.createdBy.name ?? listing.createdBy.email : "l'équipe (sans propriétaire)"}.
+          {listing.status === "ACTIVE" && (listing.lastVerifiedAt ? ` Confirmée le ${new Date(listing.lastVerifiedAt).toLocaleDateString("fr-FR")}.` : " Jamais confirmée.")}
+        </p>
       </div>
 
-      {notice && <p role="status" className="badge-success mb-4 rounded-xl2 p-3 text-sm">{notice}</p>}
-      {error && <p role="alert" className="badge-danger mb-4 rounded-xl2 p-3 text-sm">{error}</p>}
+      {notice && <p role="status" className="badge-success mb-6 rounded-2xl p-4 font-semibold">{notice}</p>}
+      {error && <p role="alert" className="badge-danger mb-6 rounded-2xl p-4 font-semibold">{error}</p>}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section>
-          <h2 className="mb-3 font-semibold">Modifier l'annonce</h2>
+          <h2 className="title-display mb-4 text-2xl">Modifier l'annonce</h2>
           {permissions.edit.allowed ? (
             <ListingForm key={formKey} initial={initial} allowPhotoLinks submitLabel="Enregistrer les modifications" onSubmit={save} />
           ) : (
-            <p className="text-sm text-ink-muted">{permissions.edit.reason}</p>
+            <p className="text-ink-muted">{permissions.edit.reason}</p>
           )}
         </section>
 
-        <aside className="order-first space-y-6 lg:order-none">
-          <div className="card space-y-3 p-4">
-            <h2 className="font-semibold">Actions</h2>
-            <label className="block text-sm font-medium">
-              Motif (facultatif, conservé dans l'historique)
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                maxLength={500}
-                rows={2}
-                className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
-              />
+        <aside className="order-first space-y-8 lg:order-none">
+          <section className="space-y-3 rounded-xl2 bg-brand-50 p-5">
+            <h2 className="title-display text-2xl">Actions</h2>
+            <label className="block font-semibold">
+              Motif
+              <span className="block text-sm font-normal text-ink-muted">Facultatif, gardé dans l'historique.</span>
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} className={ADMIN_FIELD} />
             </label>
             {permissions.confirmAvailable.allowed && (
-              <button onClick={() => runAction("confirmAvailable")} disabled={busy} className="btn-primary w-full text-sm disabled:opacity-50">
-                ✅ Toujours disponible
-              </button>
+              <button type="button" onClick={() => runAction("confirmAvailable")} disabled={busy} className="btn-primary w-full disabled:opacity-50">Toujours disponible</button>
             )}
             {STATUS_ACTIONS.map((action) => {
               const right = permissions[action];
               return (
-                <button
-                  key={action}
-                  onClick={() => runAction(action)}
-                  disabled={busy || !right.allowed}
-                  title={right.allowed ? undefined : right.reason}
-                  className="btn-secondary w-full text-sm disabled:opacity-50"
-                >
+                <button key={action} type="button" onClick={() => runAction(action)} disabled={busy || !right.allowed} title={right.allowed ? undefined : right.reason} className="btn-outline w-full disabled:opacity-50">
                   {STATUS_ACTION_LABELS[action]}
                 </button>
               );
             })}
             <button
+              type="button"
               onClick={deleteForever}
               disabled={busy || !permissions.deletePermanently.allowed}
               title={permissions.deletePermanently.allowed ? undefined : permissions.deletePermanently.reason}
-              className="btn-secondary w-full text-sm text-red-600 disabled:opacity-50"
+              className="min-h-[44px] w-full font-semibold text-red-700 underline underline-offset-4 disabled:opacity-50"
             >
-              🗑️ Supprimer définitivement
+              Supprimer définitivement
             </button>
-            {!permissions.deletePermanently.allowed && (
-              <p className="text-xs text-ink-muted">{permissions.deletePermanently.reason}</p>
-            )}
-          </div>
+            {!permissions.deletePermanently.allowed && <p className="text-sm text-ink-muted">{permissions.deletePermanently.reason}</p>}
+          </section>
 
-          <div className="card p-4">
-            <h2 className="mb-3 font-semibold">Historique</h2>
+          <section>
+            <h2 className="title-display mb-3 text-2xl">Historique</h2>
             {events.length === 0 ? (
-              <p className="text-sm text-ink-muted">Aucun événement enregistré (annonce antérieure au journal).</p>
+              <p className="text-ink-muted">Aucun événement enregistré (annonce antérieure au journal).</p>
             ) : (
-              <ol className="space-y-3 text-sm">
+              <ol className="border-t border-brand-200">
                 {events.map((e) => (
-                  <li key={e.id} className="border-l-2 border-brand-500 pl-3">
-                    <p className="font-medium">{EVENT_TYPE_LABELS[e.type] ?? e.type}</p>
-                    <p className="text-xs text-ink-muted">
-                      {new Date(e.createdAt).toLocaleString("fr-FR")} · {ACTOR_LABELS[e.actorKind] ?? e.actorKind}
-                    </p>
-                    {describeMetadata(e.metadata) && <p className="text-xs text-ink-muted">{describeMetadata(e.metadata)}</p>}
-                    {e.reason && <p className="text-xs italic text-ink-muted">« {e.reason} »</p>}
+                  <li key={e.id} className="break-words border-b border-brand-200 py-3">
+                    <p className="font-semibold">{EVENT_TYPE_LABELS[e.type] ?? e.type}</p>
+                    <p className="text-sm text-ink-muted">{new Date(e.createdAt).toLocaleString("fr-FR")}, {ACTOR_LABELS[e.actorKind] ?? e.actorKind}</p>
+                    {describeMetadata(e.metadata) && <p className="text-sm text-ink-muted">{describeMetadata(e.metadata)}</p>}
+                    {e.reason && <p className="text-sm">«&nbsp;{e.reason}&nbsp;»</p>}
                   </li>
                 ))}
               </ol>
             )}
-          </div>
+          </section>
         </aside>
       </div>
-    </main>
+    </AdminPage>
   );
 }

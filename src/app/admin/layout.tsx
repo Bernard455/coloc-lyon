@@ -1,4 +1,9 @@
-import { isCurrentUserStaff } from "@/lib/adminAuth";
+import { AccessDenied } from "@/components/AccessDenied";
+import { AdminNav } from "@/components/AdminNav";
+import { getCurrentRole } from "@/lib/adminAuth";
+import { loadAdminTodo } from "@/lib/loadAdminTodo";
+import { isAdminRole, isStaffRole } from "@/lib/roles";
+
 /**
  * Protège automatiquement toutes les pages sous /admin/* — vérification
  * côté serveur, pas seulement dans l'interface. Laisse entrer l'équipe
@@ -6,18 +11,15 @@ import { isCurrentUserStaff } from "@/lib/adminAuth";
  * propre protection via <AdminOnly>.
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const isStaff = await isCurrentUserStaff();
-  if (!isStaff) {
-    return (
-      <main className="mx-auto max-w-md px-4 py-20 text-center">
-        <p className="text-4xl">🔒</p>
-        <h1 className="mt-4 text-xl font-bold">Accès réservé</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Cette section est réservée à l'équipe d'administration. Connecte-toi avec un compte autorisé, ou{" "}
-          <a href="/" className="underline">retourne à l'accueil</a>.
-        </p>
-      </main>
-    );
+  const role = await getCurrentRole();
+  if (!isStaffRole(role)) {
+    return <AccessDenied title="Accès réservé">Cette section est réservée à l'équipe. Connecte-toi avec un compte autorisé.</AccessDenied>;
   }
-  return <>{children}</>;
+  const { counts } = await loadAdminTodo();
+  return (
+    <>
+      <AdminNav counts={counts} isAdmin={isAdminRole(role)} />
+      {children}
+    </>
+  );
 }

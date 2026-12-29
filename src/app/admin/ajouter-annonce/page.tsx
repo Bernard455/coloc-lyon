@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { AdminGuard } from "@/components/AdminGuard";
+import { AdminPage } from "@/components/AdminPage";
 import { ListingForm } from "@/components/ListingForm";
 
 /**
@@ -25,18 +26,11 @@ export default function AddListingPage() {
     return null;
   }
 
-  return (
+return (
     <AdminGuard>
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
-      <h1 className="mb-2 text-2xl font-bold">Ajouter une annonce</h1>
-      <p className="mb-6 text-sm text-ink-muted">
-        Colle ici les informations d'une annonce que tu as consultée sur une autre plateforme (LeBonCoin, SeLoger…).
-        Cet outil ne republie pas automatiquement du contenu tiers — il sert à centraliser manuellement ce que tu as toi-même trouvé.
-      </p>
-
-      <ListingForm allowPhotoLinks submitLabel="Ajouter l'annonce" onSubmit={create} />
-    </main>
+      <AdminPage title="Ajouter une annonce" narrow intro="Saisis les informations d'une annonce que tu as consultée toi-même sur un autre site. Rien n'est copié automatiquement.">
+        <ListingForm allowPhotoLinks submitLabel="Ajouter l'annonce" onSubmit={create} />
+      </AdminPage>
     </AdminGuard>
   );
 }

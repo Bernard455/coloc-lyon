@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AdminPage } from "@/components/AdminPage";
 
 interface SyncSettings {
   enabled: boolean;
@@ -13,6 +14,12 @@ const FREQUENCY_LABELS: Record<SyncSettings["frequency"], string> = {
   hourly: "Toutes les heures",
   every6h: "Toutes les 6 heures",
   daily: "Une fois par jour"
+};
+
+const RUN_LABELS: Record<string, { label: string; tone: string }> = {
+  success: { label: "Réussie", tone: "badge-success" },
+  running: { label: "En cours", tone: "badge-warning" },
+  failed: { label: "Échec", tone: "badge-danger" }
 };
 
 export default function SynchronisationPage() {
@@ -57,88 +64,43 @@ export default function SynchronisationPage() {
     }
   }
 
-  if (loading || !settings) {
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-8">
-        <p className="text-ink-muted">Chargement…</p>
-      </main>
-    );
-  }
+if (loading || !settings) return <AdminPage title="Synchronisation" narrow><p className="text-ink-muted">Chargement…</p></AdminPage>;
+
+  const run = settings.lastRunStatus ? RUN_LABELS[settings.lastRunStatus] ?? { label: settings.lastRunStatus, tone: "badge-warning" } : null;
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
-      <h1 className="mb-2 text-2xl font-bold">⚙️ Synchronisation automatique</h1>
-      <p className="mb-6 text-sm text-ink-muted">
-        Récupère, dédoublonne, géocode et note automatiquement les annonces des sources connectées (voir{" "}
-        <code className="rounded bg-brand-50 px-1">src/scrapers/README.md</code> pour le détail légal de
-        chaque source). Sans partenariat API actif, seules les annonces saisies manuellement sont traitées.
-      </p>
-
-      <div className="card mb-6 space-y-5 p-5">
-        <label className="flex items-center justify-between">
-          <span className="text-sm font-medium">Synchronisation activée</span>
-          <input
-            type="checkbox"
-            checked={settings.enabled}
-            onChange={(e) => updateSettings({ enabled: e.target.checked })}
-            className="h-5 w-5 accent-brand-500"
-          />
+    <AdminPage title="Synchronisation" narrow intro="Récupère les annonces des sources partenaires et repère les doublons. Sans partenariat actif, seules les annonces saisies à la main sont traitées.">
+      <div className="space-y-7">
+        <label className="flex min-h-[44px] items-center justify-between gap-4 text-lg font-semibold">
+          Synchronisation activée
+          <input type="checkbox" checked={settings.enabled} onChange={(e) => updateSettings({ enabled: e.target.checked })} className="h-6 w-6 accent-brand-500" />
         </label>
 
         <div>
-          <p className="mb-2 text-sm font-medium">Fréquence</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-2 font-semibold">Fréquence</p>
+          <div role="group" aria-label="Fréquence" className="flex flex-wrap gap-2">
             {(Object.keys(FREQUENCY_LABELS) as SyncSettings["frequency"][]).map((freq) => (
-              <button
-                key={freq}
-                type="button"
-                onClick={() => updateSettings({ frequency: freq })}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                  settings.frequency === freq
-                    ? "bg-brand-500 text-white"
-                    : "border border-brand-200 text-ink-muted "
-                }`}
-              >
+              <button key={freq} type="button" aria-pressed={settings.frequency === freq} onClick={() => updateSettings({ frequency: freq })} className={`chip ${settings.frequency === freq ? "chip-active" : ""}`}>
                 {FREQUENCY_LABELS[freq]}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="border-t border-brand-200 pt-4 text-sm">
-          <p className="text-ink-muted">
-            Dernière synchronisation :{" "}
-            {settings.lastRunAt ? new Date(settings.lastRunAt).toLocaleString("fr-FR") : "jamais"}
-            {settings.lastRunStatus && (
-              <span
-                className={`ml-2 badge ${
-                  settings.lastRunStatus === "success"
-                    ? "badge-success"
-                    : settings.lastRunStatus === "failed"
-                      ? "badge-danger"
-                      : "badge-warning"
-                }`}
-              >
-                {settings.lastRunStatus}
-              </span>
-            )}
-          </p>
-        </div>
+        <p className="flex flex-wrap items-center gap-2 border-t border-brand-200 pt-5">
+          Dernière synchronisation : {settings.lastRunAt ? new Date(settings.lastRunAt).toLocaleString("fr-FR") : "jamais"}
+          {run && <span className={`badge text-sm ${run.tone}`}>{run.label}</span>}
+        </p>
 
-        <button onClick={runNow} disabled={running} className="btn-primary w-full disabled:opacity-60">
-          {running ? "Synchronisation en cours…" : "🔄 Lancer une synchronisation maintenant"}
+        <button type="button" onClick={runNow} disabled={running} className="btn-primary disabled:opacity-60">
+          {running ? "Synchronisation en cours…" : "Lancer une synchronisation"}
         </button>
+        {lastResult && <p role="status" className="font-semibold">{lastResult}</p>}
 
-        {lastResult && <p className="text-sm text-ink-muted">{lastResult}</p>}
+        <p className="rounded-xl2 bg-brand-50 p-5">
+          Avec l'offre gratuite de Vercel, le passage automatique a lieu une fois par jour au maximum. Pour aller plus vite, il faut un déclencheur externe (détails dans <code>DEPLOIEMENT.md</code>).
+        </p>
       </div>
-
-      <div className="rounded-xl2 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-400">
-        Le cron automatique (planifié dans <code>vercel.json</code>) appelle{" "}
-        <code>/api/cron/sync</code> une fois par jour sur le plan gratuit Vercel — c'est la limite du plan Hobby, pas de
-        ce projet. Pour une fréquence plus élevée (toutes les heures ou 6h), utilise un déclencheur externe comme un
-        GitHub Actions planifié qui appelle cette même route (détail dans <code>DEPLOIEMENT.md</code>).
-      </div>
-    </main>
+    </AdminPage>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ADMIN_FIELD, AdminPage } from "@/components/AdminPage";
 import { LISTING_STATUSES, LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import { visibilityNotice } from "@/lib/listingVisibility";
-import { LISTING_SOURCES } from "@/lib/listingInput";
+import { LISTING_SOURCES, SOURCE_LABELS } from "@/lib/listingInput";
 import { FRESHNESS_LABELS, type ListingFreshness } from "@/lib/listingFreshness";
 
 interface AdminListingRow {
@@ -12,7 +14,7 @@ interface AdminListingRow {
   city: string;
   status: ListingVisibilityStatus;
   freshness: ListingFreshness;
-  source: string;
+  source: keyof typeof SOURCE_LABELS;
   totalRentEuros: number;
   isSuspicious: boolean;
   createdById: string | null;
@@ -76,124 +78,100 @@ export default function AdminListingsPage() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-  return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à l'accueil</a>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">🗂️ Gestion des annonces</h1>
-        <a href="/admin/ajouter-annonce" className="btn-primary text-sm">➕ Ajouter une annonce</a>
-      </div>
+const counts = data?.countsByStatus;
+  const all = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0;
 
-      {data && (
-        <div className="mb-4 flex flex-wrap gap-2 text-xs">
-          {LISTING_STATUSES.map((s) => (
+  return (
+    <AdminPage title="Annonces" action={<Link href="/admin/ajouter-annonce" className="btn-accent min-h-[48px] rounded-full px-5 py-2 text-base">Ajouter une annonce</Link>}>
+      {counts && (
+        <div role="group" aria-label="Statut" className="mb-5 flex flex-wrap gap-2">
+          {[{ value: "", label: "Toutes", count: all }, ...LISTING_STATUSES.map((s) => ({ value: s as string, label: LISTING_STATUS_LABELS[s], count: counts[s] ?? 0 }))].map((s) => (
             <button
-              key={s}
-              onClick={() => { setStatus(status === s ? "" : s); setPage(1); }}
-              className={`badge ${STATUS_BADGE[s]} ${status === s ? "ring-2 ring-brand-500" : ""}`}
+              key={s.value}
+              type="button"
+              aria-pressed={status === s.value}
+              onClick={() => { setStatus(s.value); setPage(1); }}
+              className={`chip gap-2 ${status === s.value ? "chip-active" : ""}`}
             >
-              {LISTING_STATUS_LABELS[s]} : {data.countsByStatus[s] ?? 0}
+              {s.label} <span className="font-bold">{s.count}</span>
             </button>
           ))}
         </div>
       )}
 
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm font-medium">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+        <label className="font-semibold">
           Recherche
-          <input
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setPage(1); }}
-            placeholder="Titre, ville, adresse, quartier"
-            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
-          />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Titre, ville, adresse, quartier" className={ADMIN_FIELD} />
         </label>
-        <label className="text-sm font-medium">
-          Statut
-          <select
-            value={status}
-            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
-          >
+        <label className="font-semibold">
+          Site d'origine
+          <select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} className={ADMIN_FIELD}>
             <option value="">Tous</option>
-            {LISTING_STATUSES.map((s) => <option key={s} value={s}>{LISTING_STATUS_LABELS[s]}</option>)}
+            {LISTING_SOURCES.map((s) => <option key={s} value={s}>{SOURCE_LABELS[s]}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium">
-          Source
-          <select
-            value={source}
-            onChange={(e) => { setSource(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
-          >
-            <option value="">Toutes</option>
-            {LISTING_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
+        <label className="font-semibold">
           Fiabilité (en ligne)
-          <select
-            value={freshness}
-            onChange={(e) => { setFreshness(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
-          >
+          <select value={freshness} onChange={(e) => { setFreshness(e.target.value); setPage(1); }} className={ADMIN_FIELD}>
             <option value="">Toutes</option>
             {Object.entries(FRESHNESS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
       </div>
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="badge-danger mb-4 rounded-2xl p-4 font-semibold">{error}</p>}
       {loading && !data && <p className="text-ink-muted">Chargement…</p>}
-      {data && data.listings.length === 0 && <p className="text-ink-muted">Aucune annonce ne correspond à ces filtres.</p>}
+      {data && data.listings.length === 0 && <p className="text-lg text-ink-muted">Aucune annonce ne correspond à ces filtres.</p>}
 
       {data && data.listings.length > 0 && (
-        <div className="overflow-x-auto rounded-xl2 border border-brand-200">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-brand-200 text-left text-ink-muted">
-                <th className="p-3">Annonce</th>
-                <th className="p-3">Statut</th>
-                <th className="p-3">Loyer</th>
-                <th className="p-3">Favoris</th>
-                <th className="p-3">Source</th>
-                <th className="p-3">Modifiée</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.listings.map((l) => (
-                <tr key={l.id} className="border-b border-brand-200">
-                  <td className="p-3">
-                    <a href={`/admin/annonces/${l.id}`} className="font-medium text-brand-600 hover:underline">{l.title}</a>
-                    <p className="text-xs text-ink-muted">{l.city}{l.createdById ? "" : " · sans propriétaire"}{visibilityNotice(l) ? ` · ${visibilityNotice(l)}` : ""}</p>
+        <table className="w-full border-t border-brand-200 text-left">
+          <thead className="hidden lg:table-header-group">
+            <tr className="border-b border-brand-200 text-ink-muted">
+              {["Annonce", "Statut", "Loyer", "Favoris", "Origine", "Modifiée"].map((h) => <th key={h} scope="col" className="py-3 pr-4 font-semibold">{h}</th>)}
+              <th scope="col"><span className="sr-only">Action</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.listings.map((l) => {
+              const notice = visibilityNotice(l);
+              return (
+                <tr key={l.id} className="block border-b border-brand-200 py-4 lg:table-row lg:py-0">
+                  <td className="block min-w-0 lg:table-cell lg:py-4 lg:pr-4">
+                    <Link href={`/admin/annonces/${l.id}`} className="break-words text-lg font-bold underline-offset-4 hover:underline">{l.title}</Link>
+                    <p className="text-ink-muted">
+                      {l.city}{l.createdById ? "" : ", sans propriétaire"}{notice ? `, ${notice}` : ""}
+                    </p>
+                    <p className="text-ink-muted lg:hidden">{l.totalRentEuros} € par mois, {l._count.favorites} favori{l._count.favorites > 1 ? "s" : ""}, {SOURCE_LABELS[l.source] ?? l.source}</p>
                   </td>
-                  <td className="p-3">
-                    <span className={`badge ${STATUS_BADGE[l.status]}`}>{LISTING_STATUS_LABELS[l.status]}</span>
-                    {l.status === "ACTIVE" && l.freshness !== "OK" && <span className="badge badge-warning ml-1">{FRESHNESS_LABELS[l.freshness]}</span>}
-                    {l.isSuspicious && <span className="badge badge-danger ml-1">⚠️</span>}
+                  <td className="mt-2 block lg:mt-0 lg:table-cell lg:pr-4">
+                    <span className="flex flex-wrap gap-1.5">
+                      <span className={`badge text-sm ${STATUS_BADGE[l.status]}`}>{LISTING_STATUS_LABELS[l.status]}</span>
+                      {l.status === "ACTIVE" && l.freshness !== "OK" && <span className="badge badge-warning text-sm">{FRESHNESS_LABELS[l.freshness]}</span>}
+                      {l.isSuspicious && <span className="badge badge-danger text-sm">Prix ou texte suspect</span>}
+                    </span>
                   </td>
-                  <td className="p-3">{l.totalRentEuros} €</td>
-                  <td className="p-3">{l._count.favorites}</td>
-                  <td className="p-3 text-xs">{l.source}</td>
-                  <td className="p-3 text-xs text-ink-muted">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>
-                  <td className="p-3">
-                    <a href={`/admin/annonces/${l.id}`} className="btn-secondary px-3 py-1 text-xs">Gérer</a>
+                  <td className="hidden whitespace-nowrap pr-4 font-semibold lg:table-cell">{l.totalRentEuros} €</td>
+                  <td className="hidden pr-4 lg:table-cell">{l._count.favorites}</td>
+                  <td className="hidden pr-4 lg:table-cell">{SOURCE_LABELS[l.source] ?? l.source}</td>
+                  <td className="hidden pr-4 text-ink-muted lg:table-cell">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>
+                  <td className="mt-3 block lg:mt-0 lg:table-cell lg:text-right">
+                    <Link href={`/admin/annonces/${l.id}`} aria-label={`Gérer : ${l.title}`} className="btn-outline">Gérer</Link>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       )}
 
       {data && totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-          <button onClick={() => setPage(page - 1)} disabled={page <= 1} className="btn-secondary px-3 py-1 disabled:opacity-50">← Précédente</button>
-          <span>Page {page} / {totalPages} · {data.total} annonce{data.total > 1 ? "s" : ""}</span>
-          <button onClick={() => setPage(page + 1)} disabled={page >= totalPages} className="btn-secondary px-3 py-1 disabled:opacity-50">Suivante →</button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1} className="btn-outline disabled:opacity-50">Précédente</button>
+          <span>Page {page} sur {totalPages}, {data.total} annonce{data.total > 1 ? "s" : ""}</span>
+          <button type="button" onClick={() => setPage(page + 1)} disabled={page >= totalPages} className="btn-outline disabled:opacity-50">Suivante</button>
         </div>
       )}
-    </main>
+    </AdminPage>
   );
 }

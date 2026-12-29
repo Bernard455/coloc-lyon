@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { AdminPage, ViewSwitch } from "@/components/AdminPage";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import { REPORT_REASON_LABELS, REPORT_STATUS_LABELS, type ReportReason, type ReportStatus } from "@/lib/listingReports";
 
@@ -21,6 +24,7 @@ interface ReportGroupRow {
 
 /** File des signalements (équipe : admin et modérateurs). */
 export default function AdminReportsPage() {
+  const router = useRouter();
   const [view, setView] = useState<"pending" | "handled">("pending");
   const [groups, setGroups] = useState<ReportGroupRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +59,7 @@ export default function AdminReportsPage() {
       const res = await fetch(`/api/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) });
       if (!res.ok) setError((await res.json().catch(() => null))?.error ?? "Action refusée");
       await load();
+      router.refresh(); // compteurs du menu
     } catch {
       setError("Erreur réseau, réessaie dans un instant.");
     } finally {
@@ -62,54 +67,45 @@ export default function AdminReportsPage() {
     }
   }
 
-  return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <a href="/admin/annonces" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Gestion des annonces</a>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">🚩 Signalements</h1>
-        <div className="flex overflow-hidden rounded-full border border-brand-200 text-sm">
-          <button onClick={() => changeView("pending")} className={`px-4 py-1.5 ${view === "pending" ? "bg-brand-500 text-white" : ""}`}>À traiter</button>
-          <button onClick={() => changeView("handled")} className={`px-4 py-1.5 ${view === "handled" ? "bg-brand-500 text-white" : ""}`}>Traités</button>
-        </div>
-      </div>
-      <p className="mb-4 text-sm text-ink-muted">
-        Un signalement ne modifie jamais l'annonce. Ouvre « Gérer » pour la corriger ou la masquer, puis marque le signalement comme traité.
-      </p>
-
-      {error && <p role="alert" className="badge-danger mb-4 rounded-xl2 p-3 text-sm">{error}</p>}
+return (
+    <AdminPage
+      title="Signalements"
+      intro="Un signalement ne modifie jamais l'annonce. Ouvre « Gérer » pour la corriger ou la masquer, puis marque le signalement comme traité."
+      action={<ViewSwitch label="Signalements affichés" value={view} onChange={changeView} options={[{ value: "pending", label: "À traiter" }, { value: "handled", label: "Traités" }]} />}
+    >
+      {error && <p role="alert" className="badge-danger mb-4 rounded-2xl p-4 font-semibold">{error}</p>}
       {!groups && !error && <p className="text-ink-muted">Chargement…</p>}
-      {groups?.length === 0 && <p className="text-ink-muted">{view === "pending" ? "Aucun signalement à traiter." : "Aucun signalement traité."}</p>}
+      {groups?.length === 0 && <p className="text-lg text-ink-muted">{view === "pending" ? "Aucun signalement à traiter." : "Aucun signalement traité."}</p>}
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         {groups?.map((g) => (
-          <section key={g.listing.id} className="card p-4">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="font-semibold">
-                  {g.listing.title} {g.priority && <span className="badge badge-danger ml-1">Prioritaire · {g.distinctReporters} personnes</span>}
-                </h2>
-                <p className="text-xs text-ink-muted">{g.listing.city} · {LISTING_STATUS_LABELS[g.listing.status]}</p>
+          <section key={g.listing.id} className="rounded-xl2 border border-brand-200 p-5">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                {g.priority && <span className="badge badge-danger mb-2 text-sm">Prioritaire, {g.distinctReporters} personnes</span>}
+                <h2 className="break-words text-lg font-bold">{g.listing.title}</h2>
+                <p className="text-ink-muted">{g.listing.city}, {LISTING_STATUS_LABELS[g.listing.status].toLowerCase()}</p>
               </div>
-              <div className="flex gap-2">
-                <a href={g.listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary px-3 py-1 text-xs">Annonce d'origine</a>
-                <a href={`/admin/annonces/${g.listing.id}`} className="btn-secondary px-3 py-1 text-xs">Gérer</a>
+              <div className="flex flex-wrap gap-2">
+                <a href={g.listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-outline">Annonce d'origine</a>
+                <Link href={`/admin/annonces/${g.listing.id}`} className="btn-outline">Gérer</Link>
               </div>
             </div>
-            <ul className="space-y-3">
+            <ul>
               {g.reports.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-brand-200 pt-3 text-sm">
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-200 py-4 last:pb-0">
                   <div className="min-w-0">
-                    <p className="font-medium">{REPORT_REASON_LABELS[r.reason]}</p>
-                    {r.comment && <p className="whitespace-pre-line break-words text-ink-muted">« {r.comment} »</p>}
-                    <p className="text-xs text-ink-muted">
+                    <p className="font-semibold">{REPORT_REASON_LABELS[r.reason]}</p>
+                    {r.comment && <p className="max-w-[66ch] whitespace-pre-line break-words">«&nbsp;{r.comment}&nbsp;»</p>}
+                    <p className="text-sm text-ink-muted">
                       {new Date(r.createdAt).toLocaleString("fr-FR")}
-                      {r.handledAt && <> · {REPORT_STATUS_LABELS[r.status]} le {new Date(r.handledAt).toLocaleString("fr-FR")}{r.handledBy && ` par ${r.handledBy}`}</>}
+                      {r.handledAt && <>. {REPORT_STATUS_LABELS[r.status]} le {new Date(r.handledAt).toLocaleString("fr-FR")}{r.handledBy && ` par ${r.handledBy}`}</>}
                     </p>
                   </div>
                   {r.status === "PENDING" && (
                     <div className="flex gap-2">
-                      <button onClick={() => handle(r.id, "RESOLVED")} disabled={busyId !== null} className="btn-primary px-3 py-1 text-xs disabled:opacity-50">Traité</button>
-                      <button onClick={() => handle(r.id, "DISMISSED")} disabled={busyId !== null} className="btn-secondary px-3 py-1 text-xs disabled:opacity-50">Rejeter</button>
+                      <button type="button" onClick={() => handle(r.id, "RESOLVED")} disabled={busyId !== null} className="btn-primary disabled:opacity-50">Traité</button>
+                      <button type="button" onClick={() => handle(r.id, "DISMISSED")} disabled={busyId !== null} className="btn-outline disabled:opacity-50">Rejeter</button>
                     </div>
                   )}
                 </li>
@@ -118,6 +114,6 @@ export default function AdminReportsPage() {
           </section>
         ))}
       </div>
-    </main>
+    </AdminPage>
   );
 }

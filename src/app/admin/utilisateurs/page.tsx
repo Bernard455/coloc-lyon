@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ADMIN_FIELD, AdminPage } from "@/components/AdminPage";
 import { ROLES, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
 interface UserRow {
@@ -52,63 +53,48 @@ export default function AdminUtilisateursPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-8">
-        <p className="text-ink-muted">Chargement…</p>
-      </main>
-    );
-  }
+if (loading) return <AdminPage title="Utilisateurs" narrow><p className="text-ink-muted">Chargement…</p></AdminPage>;
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
-      <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
-      <h1 className="mb-2 text-2xl font-bold">👤 Utilisateurs et rôles</h1>
-      <p className="mb-4 text-sm text-ink-muted">
-        Un utilisateur doit s'être connecté au moins une fois pour apparaître dans cette liste. Les changements
-        sont appliqués immédiatement.
-      </p>
+    <AdminPage title="Utilisateurs" narrow intro="Une personne apparaît ici après sa première connexion. Un changement de rôle s'applique tout de suite.">
+      <dl className="mb-8 space-y-3 rounded-xl2 bg-brand-50 p-5">
+        <div><dt className="font-bold">Administrateur</dt><dd>Accès complet : contenu du site, synchronisation, rôles, messages, annonces.</dd></div>
+        <div><dt className="font-bold">Modérateur</dt><dd>Messages, signalements, ajout et gestion des annonces.</dd></div>
+        <div><dt className="font-bold">Utilisateur</dt><dd>Aucun accès aux pages de l'équipe.</dd></div>
+      </dl>
 
-      <div className="card mb-6 space-y-1 p-4 text-sm">
-        <p><span className="font-semibold">Administrateur</span> : accès complet (contenu du site, synchronisation, rôles, messages, annonces).</p>
-        <p><span className="font-semibold">Modérateur</span> : messages, ajout et gestion des annonces.</p>
-        <p><span className="font-semibold">Utilisateur</span> : aucun accès à l'espace admin.</p>
-      </div>
+      {message && <p role={message.type === "ok" ? "status" : "alert"} className={`mb-4 rounded-2xl p-4 font-semibold ${message.type === "ok" ? "badge-success" : "badge-danger"}`}>{message.text}</p>}
+      {users.length === 0 && <p className="text-lg text-ink-muted">Aucun utilisateur pour l'instant.</p>}
 
-      {message && (
-        <p className={`mb-4 text-sm ${message.type === "ok" ? "text-emerald-600" : "text-red-600"}`}>{message.text}</p>
-      )}
-
-      {users.length === 0 && <p className="text-sm text-ink-muted">Aucun utilisateur pour l'instant.</p>}
-
-      <div className="space-y-3">
+      <ul>
         {users.map((user) => {
           const isSelf = user.id === currentUserId;
           const locked = isSelf || user.isEnvAdmin;
           return (
-            <div key={user.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+            <li key={user.id} className="flex flex-wrap items-center justify-between gap-4 border-t border-brand-200 py-4 last:border-b">
               <div className="min-w-0">
-                <p className="truncate font-medium">{user.name || "Sans nom"}</p>
-                <p className="truncate text-sm text-ink-muted">{user.email}</p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {isSelf && <span className="badge badge-success">C'est toi</span>}
-                  {user.isEnvAdmin && <span className="badge badge-warning">Admin via ADMIN_EMAILS</span>}
-                </div>
+                <p className="break-words text-lg font-bold">{user.name || "Sans nom"}</p>
+                <p className="break-words text-ink-muted">{user.email}</p>
+                {locked && (
+                  <p className="mt-1.5 flex flex-wrap gap-1.5">
+                    {isSelf && <span className="badge badge-success text-sm">C'est toi</span>}
+                    {user.isEnvAdmin && <span className="badge badge-warning text-sm">Admin via ADMIN_EMAILS</span>}
+                  </p>
+                )}
               </div>
               <select
+                aria-label={`Rôle de ${user.name || user.email}`}
                 value={user.isEnvAdmin ? "ADMIN" : user.role}
                 disabled={locked || savingId === user.id}
                 onChange={(e) => changeRole(user.id, e.target.value as AppRole)}
-                className="rounded-lg border border-brand-200 px-3 py-2 text-sm disabled:opacity-60 "
+                className={`${ADMIN_FIELD} sm:w-56 disabled:opacity-60`}
               >
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>{ROLE_LABELS[role]}</option>
-                ))}
+                {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
               </select>
-            </div>
+            </li>
           );
         })}
-      </div>
-    </main>
+      </ul>
+    </AdminPage>
   );
 }

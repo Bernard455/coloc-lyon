@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AdminPage, ViewSwitch } from "@/components/AdminPage";
 
 interface Message {
   id: string;
@@ -15,14 +17,20 @@ interface Message {
 }
 
 export default function AdminMessagesPage() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
 
   function load() {
     fetch("/api/admin/messages")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
       .then((data) => setMessages(data.messages ?? []))
+      .catch(() => setError("Impossible de charger les messages."))
       .finally(() => setLoading(false));
   }
 
@@ -30,58 +38,44 @@ export default function AdminMessagesPage() {
 
   async function updateMessage(id: string, patch: Partial<Message>) {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
-    await fetch(`/api/admin/messages/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+    setError(null);
+    const res = await fetch(`/api/admin/messages/${id}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => null);
+    if (!res?.ok) {
+      load();
+      setError("Le changement n'a pas été enregistré, réessaie.");
+      return;
+    }
+    router.refresh(); // compteurs du menu
   }
 
   const visible = messages.filter((m) => (showArchived ? m.archived : !m.archived));
   const unreadCount = messages.filter((m) => !m.read && !m.archived).length;
 
-  return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à l'accueil</a>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">
-          📬 Messages {unreadCount > 0 && <span className="badge badge-warning ml-2">{unreadCount} non lu{unreadCount > 1 ? "s" : ""}</span>}
-        </h1>
-        <div className="flex overflow-hidden rounded-full border border-brand-200 text-sm">
-          <button onClick={() => setShowArchived(false)} className={`px-4 py-1.5 ${!showArchived ? "bg-brand-500 text-white" : ""}`}>Boîte de réception</button>
-          <button onClick={() => setShowArchived(true)} className={`px-4 py-1.5 ${showArchived ? "bg-brand-500 text-white" : ""}`}>Archivés</button>
-        </div>
-      </div>
-
+return (
+    <AdminPage
+      title="Messages"
+      intro={unreadCount > 0 ? `${unreadCount} message${unreadCount > 1 ? "s" : ""} non lu${unreadCount > 1 ? "s" : ""}.` : undefined}
+      action={<ViewSwitch label="Messages affichés" value={showArchived ? "archived" : "inbox"} onChange={(v) => setShowArchived(v === "archived")} options={[{ value: "inbox", label: "Reçus" }, { value: "archived", label: "Archivés" }]} />}
+    >
+      {error && <p role="alert" className="badge-danger mb-4 rounded-2xl p-4 font-semibold">{error}</p>}
       {loading && <p className="text-ink-muted">Chargement…</p>}
-      {!loading && visible.length === 0 && (
-        <p className="text-ink-muted">{showArchived ? "Aucun message archivé." : "Aucun message pour l'instant."}</p>
-      )}
+      {!loading && !error && visible.length === 0 && <p className="text-lg text-ink-muted">{showArchived ? "Aucun message archivé." : "Aucun message pour l'instant."}</p>}
 
-      <div className="space-y-3">
+      <ul>
         {visible.map((m) => (
-          <div key={m.id} className={`card p-4 ${!m.read && !m.archived ? "border-brand-300 dark:border-brand-700" : ""}`}>
-            <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="font-medium">
-                  {m.firstName} {m.lastName} · <span className="text-ink-muted">{m.subject}</span>
-                </p>
-                <p className="text-xs text-ink-muted">
-                  <a href={`mailto:${m.email}`} className="underline">{m.email}</a> ·{" "}
-                  {new Date(m.createdAt).toLocaleString("fr-FR")}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                {!m.archived && (
-                  <button onClick={() => updateMessage(m.id, { read: !m.read })} className="btn-secondary px-3 py-1 text-xs">
-                    {m.read ? "Marquer non lu" : "Marquer lu"}
-                  </button>
-                )}
-                <button onClick={() => updateMessage(m.id, { archived: !m.archived })} className="btn-secondary px-3 py-1 text-xs">
-                  {m.archived ? "Désarchiver" : "Archiver"}
-                </button>
-              </div>
+          <li key={m.id} className="border-t border-brand-200 py-5 last:border-b">
+            {!m.read && !m.archived && <span className="badge badge-warning mb-2 text-sm">Non lu</span>}
+            <h2 className="break-words text-lg font-bold">{m.subject}</h2>
+            <p className="break-words text-ink-muted">{m.firstName} {m.lastName}, {m.email}, {new Date(m.createdAt).toLocaleString("fr-FR")}</p>
+            <p className="mt-3 max-w-[66ch] whitespace-pre-line break-words">{m.message}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={`mailto:${m.email}`} className="btn-primary">Répondre par email</a>
+              {!m.archived && <button type="button" onClick={() => updateMessage(m.id, { read: !m.read })} className="btn-outline">{m.read ? "Marquer non lu" : "Marquer lu"}</button>}
+              <button type="button" onClick={() => updateMessage(m.id, { archived: !m.archived })} className="btn-outline">{m.archived ? "Désarchiver" : "Archiver"}</button>
             </div>
-            <p className="whitespace-pre-line text-sm text-ink-muted">{m.message}</p>
-          </div>
+          </li>
         ))}
-      </div>
-    </main>
+      </ul>
+    </AdminPage>
   );
 }

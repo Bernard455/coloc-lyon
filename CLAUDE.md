@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-29 : tsc propre, **256 tests / 36 fichiers** verts.
+- État de référence au 2026-12-29 : tsc propre, **261 tests / 37 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -76,6 +76,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - **Tout contrôle de droit se fait côté serveur**, dans chaque handler d'API et chaque `layout.tsx`. `AdminGuard` / boutons masqués = confort seulement.
 - Gardes (`src/lib/adminAuth.ts`) : `isCurrentUserStaff()` (admin + modérateur), `isCurrentUserAdmin()`, `getCurrentRole()`. Réponse `403` en cas d'échec.
 - `src/app/admin/layout.tsx` laisse passer le **staff** ; une section réservée aux admins a son `layout.tsx` avec `<AdminOnly>`.
+- Pages de l'équipe : mise en page `AdminPage`, menu commun `AdminNav`, accueil `/admin` = file « À traiter » (`src/lib/adminTodo.ts`). Une **page serveur** admin qui lit la base vérifie elle-même les droits : le layout seul ne protège pas ses données.
 - `ADMIN_EMAILS` reste toujours prioritaire (filet de sécurité).
 - Entrées validées avec `zod` via `safeParse` → **400**, jamais 500.
 - `/api/cron/sync` n'est protégée que si `CRON_SECRET` est définie.

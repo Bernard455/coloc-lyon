@@ -82,7 +82,7 @@
     @apply font-display font-bold tracking-tight text-ink;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand-600 hover:shadow-cardHover active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] rounded-full bg-brand-500 px-5 font-semibold text-white shadow-card transition hover:bg-brand-600 hover:shadow-cardHover active:scale-[0.98];
   }
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-200 bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-brand-500 hover:bg-brand-50;

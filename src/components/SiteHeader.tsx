@@ -20,6 +20,7 @@ const MORE_LINKS = [
 ];
 
 const TEAM_LINKS = [
+  { href: "/admin", label: "À traiter", adminOnly: false },
   { href: "/admin/annonces", label: "Gérer les annonces", adminOnly: false },
   { href: "/admin/signalements", label: "Signalements", adminOnly: false },
   { href: "/admin/messages", label: "Messages", adminOnly: false },
