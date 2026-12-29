@@ -84,6 +84,10 @@ export default async function ConfidentialitePage() {
         Ce site utilise un cookie de session technique nécessaire pour te garder connecté après authentification
         Google. Aucun cookie publicitaire ou de tracking tiers n'est utilisé à ce jour.
       </p>
+      <p>
+        Si tu choisis l'affichage clair ou sombre, ce choix est gardé dans ton navigateur. Il n'est pas envoyé à nos
+        serveurs.
+      </p>
 
       <h2>Tes droits</h2>
       <p>
