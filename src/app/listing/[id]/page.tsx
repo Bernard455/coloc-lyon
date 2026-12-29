@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { jsonForScript } from "@/lib/safeJson";
 import { TransitCredit, TransitLines } from "@/components/TransitLines";
 import { nearbyTransit } from "@/lib/transitAreas";
+import { OriginalListingLink } from "@/components/OriginalListingLink";
 import { ShareListingButton } from "@/components/ShareListingButton";
 import { ReportListingButton } from "@/components/ReportListingButton";
 import type { Metadata } from "next";
@@ -12,6 +13,7 @@ import { AMENITIES, amenityFlagsFromListing } from "@/lib/amenities";
 import { parsePeople, personalRentEuros, rentSharers, surfacePerPerson } from "@/lib/groupRent";
 import { getCurrentActor, isCurrentUserStaff } from "@/lib/adminAuth";
 import { freshnessNotice } from "@/lib/listingFreshness";
+import { siteOf } from "@/lib/siteLearning";
 import { isListingPublic, visibilityNotice } from "@/lib/listingVisibility";
 import { isOptimizable } from "@/lib/listingPhotos";
 import { isListingIndexable, listingPageAccess, listingStatusNotice } from "@/lib/listingPermissions";
@@ -69,6 +71,15 @@ export default async function ListingDetailPage(props: {
   const popularity = getPopularityInfo(listing._count?.favorites ?? 0);
   const transit = nearbyTransit(listing);
   const amenityFlags = amenityFlagsFromListing(listing);
+  const site = siteOf(listing.sourceUrl);
+  const originalLink = (
+    <>
+      <OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-accent w-full text-base">
+        Voir l'annonce originale
+      </OriginalListingLink>
+      {site && <p className="mt-1.5 text-center text-sm text-ink-muted dark:text-gray-400">sur {site}</p>}
+    </>
+  );
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -141,6 +152,9 @@ export default async function ListingDetailPage(props: {
             {listing.city} — {listing.address}
           </p>
 
+          {/* Sur téléphone, le bloc du loyer est tout en bas : le bouton est répété ici. */}
+          <div className="mb-6 lg:hidden">{originalLink}</div>
+
           {listing.numberOfRooms === 3 && listing.propertyType !== "SINGLE_ROOM" && people > 1 && (
             <div className={`mb-4 rounded-xl2 p-4 text-sm ${listing.fourthRoomStatus === "COMPATIBLE" ? "badge-success" : "badge-warning"}`}>
               {listing.fourthRoomStatus === "COMPATIBLE" ? `✅ Compatible ${listing.numberOfRooms + 1} colocataires` : "❓ À vérifier auprès du propriétaire"}
@@ -180,11 +194,7 @@ export default async function ListingDetailPage(props: {
           <p className="mb-6 whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300">{listing.description}</p>
 
           <p className="text-xs text-gray-400">
-            Source : {listing.source} · Publiée le{" "}
-            {listing.externalPublishedAt ? new Date(listing.externalPublishedAt).toLocaleDateString("fr-FR") : "date inconnue"} ·{" "}
-            <a href={listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
-              Voir l'annonce originale
-            </a>
+            Source : {site ?? "inconnue"} · {listing.externalPublishedAt ? `Publiée le ${new Date(listing.externalPublishedAt).toLocaleDateString("fr-FR")}` : "Date de publication inconnue"}
           </p>
           {listing.status === "ACTIVE" && <ReportListingButton listingId={listing.id} />}
         </div>
@@ -202,7 +212,8 @@ export default async function ListingDetailPage(props: {
           </div>
 
           <div className="flex flex-col gap-2">
-            {listing.status === "ACTIVE" && <ShareListingButton listingId={listing.id} title={listing.title} className="btn-accent text-base" />}
+            <div className="mb-1">{originalLink}</div>
+            {listing.status === "ACTIVE" && <ShareListingButton listingId={listing.id} title={listing.title} className="btn-outline" />}
             {listing.contactPhone && (
               <a href={`tel:${listing.contactPhone}`} className="btn-primary">📞 Contacter — {listing.contactPhone}</a>
             )}

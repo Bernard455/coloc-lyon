@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { OriginalListingLink } from "@/components/OriginalListingLink";
 import { TransitCredit, TransitLines } from "@/components/TransitLines";
 import { readComparedIds } from "@/lib/comparison";
 import { parsePeople, parsePositiveNumber, personalRentEuros, roomVerdict, surfacePerPerson } from "@/lib/groupRent";
@@ -18,7 +19,15 @@ const ROWS: { label: string; get: (l: ComparedListing) => React.ReactNode }[] = 
   { label: "Une chambre pour chacun ?", get: (l) => l.rooms ?? "—" },
   { label: "DPE", get: (l) => l.dpeRating ?? "—" },
   { label: "Transports en commun", get: (l) => <TransitLines transit={l.transit} /> },
-  { label: "Quartier", get: (l) => l.neighborhood ?? "—" }
+  { label: "Quartier", get: (l) => l.neighborhood ?? "—" },
+  {
+    label: "Annonce originale",
+    get: (l) => (
+      <OriginalListingLink sourceUrl={l.sourceUrl} title={l.title} className="btn-outline whitespace-nowrap px-4">
+        Voir l'annonce
+      </OriginalListingLink>
+    )
+  }
 ];
 
 interface DetailResponse {
