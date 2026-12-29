@@ -39,6 +39,8 @@ export const RAIL_RADIUS_M = 1200;
 export const BUS_RADIUS_M = 500;
 /** Un réseau couvre une commune s'il a un arrêt, même de bus, à cette distance du logement. */
 const COVERED_WITHIN_M = 3000;
+/** La même distance en degrés de latitude, un peu élargie : écarte vite les arrêts trop loin. */
+const MAX_LATITUDE_GAP = COVERED_WITHIN_M / 110_000;
 const MAX_RAIL_LINES = 5;
 const MAX_BUS_LINES = 3;
 
@@ -88,6 +90,7 @@ export function findTransit(home: { latitude: number; longitude: number; postalC
   for (const area of areas) {
     let covered = area.postalPrefixes?.some((p) => home.postalCode.trim().startsWith(p)) ?? false;
     for (const [mode, line, stop, latitude, longitude] of area.stops) {
+      if (Math.abs(latitude - home.latitude) > MAX_LATITUDE_GAP) continue;
       const distanceM = metersBetween(home.latitude, home.longitude, latitude, longitude);
       if (distanceM <= COVERED_WITHIN_M) covered = true;
       if (distanceM > RAIL_RADIUS_M) continue;

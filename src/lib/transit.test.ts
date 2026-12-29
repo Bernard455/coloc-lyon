@@ -10,7 +10,7 @@ describe("transports proches, données réelles", () => {
     expect(lines.map(transitLabel)).toEqual(["Métro 14", "RER D", "Métro 13", "RER B"]);
     expect(lines[0]).toMatchObject({ stop: "Saint-Denis Pleyel" });
     expect(lines[0].distanceM).toBeLessThan(100);
-    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités"]);
+    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités", "Île-de-France Mobilités, bus"]);
   });
 
   it("trouve les réseaux des grandes villes, et les bus autour", () => {
@@ -48,10 +48,17 @@ describe("transports proches, données réelles", () => {
     expect(nearbyTransit({ latitude: 41.92, longitude: 8.738, postalCode: "20000" })).toEqual({ lines: [], areas: [] });
   });
 
+  it("trouve les bus de banlieue, sans les bus de nuit ni à la demande", () => {
+    const meaux = nearbyTransit({ latitude: 48.96, longitude: 2.885, postalCode: "77100" });
+    expect(meaux.lines.map(transitLabel)).toEqual(["Train P", "Bus 2104", "Bus 2153", "Bus 2154"]);
+    const buses = TRANSIT_AREAS.find((a) => a.source === "Île-de-France Mobilités, bus")!.stops;
+    expect(buses.filter(([, line]) => /^(N\d\d|Soir|TàD)/.test(line))).toEqual([]);
+  });
+
   it("ne compte pas deux fois les gares d'Île-de-France", () => {
     const { lines, areas } = nearbyTransit({ latitude: 48.8443, longitude: 2.3744, postalCode: "75012" });
     expect(lines.filter((l) => l.mode === "TRAIN" && l.line === "").length).toBeLessThanOrEqual(1);
-    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités"]);
+    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités", "Île-de-France Mobilités, bus"]);
   });
 
   it("ne contient que des arrêts bien formés", () => {
