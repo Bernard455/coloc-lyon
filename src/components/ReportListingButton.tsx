@@ -38,8 +38,8 @@ export function ReportListingButton({ listingId }: { listingId: string }) {
   }
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="btn-secondary mt-4 px-3 py-1.5 text-xs">
-        🚩 Signaler cette annonce
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[44px] font-semibold underline underline-offset-4">
+        Signaler cette annonce
       </button>
     );
   }

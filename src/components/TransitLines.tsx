@@ -1,17 +1,17 @@
 import { distanceLabel, searchedModes, transitLabel, type NearbyTransit } from "@/lib/transit";
 
-/** Transports en commun les plus proches d'un logement. */
-export function TransitLines({ transit }: { transit: NearbyTransit }) {
+/** Transports en commun les plus proches d'un logement. `wide` met chaque ligne sur une seule rangée. */
+export function TransitLines({ transit, wide = false }: { transit: NearbyTransit; wide?: boolean }) {
   if (transit.areas.length === 0) return <p className="text-ink-muted dark:text-gray-400">Pas encore disponible dans cette ville</p>;
   if (transit.lines.length === 0) return <p className="text-ink-muted dark:text-gray-400">Pas de {searchedModes(transit.areas)} à proximité</p>;
 
   return (
-    <ul className="space-y-2">
+    <ul className={wide ? "space-y-3" : "space-y-2"}>
       {transit.lines.map((l) => (
         <li key={`${l.mode}-${l.line}`}>
           <span className="inline-block whitespace-nowrap rounded-lg bg-brand-500 px-2 py-0.5 font-bold text-white">{transitLabel(l)}</span>{" "}
           <span className="whitespace-nowrap font-semibold">à {distanceLabel(l.distanceM)}</span>
-          <span className="block text-ink-muted dark:text-gray-400">{l.stop}</span>
+          <span className={`text-ink-muted dark:text-gray-400 ${wide ? "ml-1" : "block"}`}>{l.stop}</span>
         </li>
       ))}
     </ul>
