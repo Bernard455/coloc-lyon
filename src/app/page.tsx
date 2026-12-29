@@ -15,6 +15,7 @@ import { Toast, type ToastState } from "@/components/Toast";
 import { hasAdAfter } from "@/lib/adSlots";
 import { ALL_FRANCE, expandSelection, toggleOption, type CitySelection } from "@/lib/citySearch";
 import { COMPARE_FULL, MAX_COMPARED, summarizeComparison, toggleCompared } from "@/lib/comparison";
+import { othersIntro } from "@/lib/otherListings";
 import { parseSearchQuery, mergeIntentIntoFilters } from "@/lib/nlpSearch";
 import { ALL_ROOM_COUNTS, DEFAULT_FILTERS, defaultRoomsForGroupSize, defaultTypesForGroupSize, type ListingDTO, type SearchFilters } from "@/types/listing";
 
@@ -33,6 +34,7 @@ interface SearchResult {
   listings: ListingDTO[];
   total: number;
   cheapestPerPersonEuros: number | null;
+  others: ListingDTO[]; // proposés seulement quand rien ne correspond
   otherCount: number;
 }
 
@@ -77,7 +79,7 @@ export default function HomePage() {
           setResult(data);
           setFailed(false);
           // Les logements comparés gardent un loyer à jour, ou disparaissent avec les résultats.
-          setCompared((prev) => prev.flatMap((p) => data.listings.find((l) => l.id === p.id) ?? []));
+          setCompared((prev) => prev.flatMap((p) => [...data.listings, ...data.others].find((l) => l.id === p.id) ?? []));
         })
         .catch(() => {
           if (!controller.signal.aborted) setFailed(true);
@@ -173,7 +175,9 @@ export default function HomePage() {
   };
 
   const alone = filters.groupSize === 1;
-  const listings = result?.listings ?? [];
+  // Rien ne correspond : les logements les plus proches prennent la place des résultats.
+  const suggesting = !failed && result?.total === 0 && result.others.length > 0;
+  const listings = (suggesting ? result?.others : result?.listings) ?? [];
   const cheapest = result?.cheapestPerPersonEuros ?? null;
   const title = failed
     ? "La recherche n'a pas répondu"
@@ -183,7 +187,9 @@ export default function HomePage() {
         ? `${result.total} logement${result.total > 1 ? "s" : ""}${showAll ? " en tout" : alone ? " pour toi" : ` pour ${filters.groupSize}`}`
         : cheapest !== null
           ? "Rien à ce prix"
-          : "Pas encore de logement ici";
+          : suggesting
+            ? `Pas encore de logement pour ${alone ? "toi" : filters.groupSize}`
+            : "Pas encore de logement ici";
   const emptyText = failed
     ? "Vérifie ta connexion, puis change un critère pour relancer la recherche."
     : cheapest !== null
@@ -192,6 +198,8 @@ export default function HomePage() {
         ? "Essaie une autre ville ou moins de filtres."
         : "Essaie une autre ville, un autre nombre de colocataires ou moins de filtres.";
   const others = failed || !result ? 0 : result.otherCount;
+  // Tous les autres logements sont déjà proposés : le bouton « Voir tous » n'apporterait rien.
+  const allSuggested = suggesting && listings.length >= others;
   const comparison = summarizeComparison(compared, filters.groupSize);
 
   return (
@@ -228,6 +236,12 @@ export default function HomePage() {
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 aria-live="polite" className="title-display text-[34px] leading-tight">{title}</h2>
+              {suggesting && (
+                <p className="mt-2 max-w-[62ch] text-lg">
+                  {cheapest !== null && `${emptyText} `}
+                  {othersIntro(listings.length, filters.groupSize)}
+                </p>
+              )}
               {listings.length > 1 && view === "list" && (
                 <p className="mt-1 text-ink-muted">Choisis de 2 à {MAX_COMPARED} logements pour les comparer.</p>
               )}
@@ -278,7 +292,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {(showAll || others > 0) && (
+          {(showAll || (others > 0 && !allSuggested)) && (
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl2 border-2 border-brand-200 px-7 py-5">
               <p className="min-w-0 flex-1 basis-72 text-lg">
                 {showAll

@@ -14,6 +14,7 @@ import { newPhotosSchema } from "@/lib/listingPhotos";
 import { saveWithPhotos } from "@/lib/photoStorage";
 import { publicListingWhere, visibilitySchema } from "@/lib/listingVisibility";
 import { gradeReadings, readingSchema } from "@/lib/siteLearning";
+import { closestFirst, OTHERS_SHOWN } from "@/lib/otherListings";
 import { fitsBudget, parsePeople, parsePositiveNumber, personalRentEuros } from "@/lib/groupRent";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,19 @@ function toDTO(listing: any, groupSize: number): ListingDTO {
   };
 }
 
+/** Charge ces annonces et les rend dans l'ordre demandé. */
+async function loadDTOs(ids: string[], groupSize: number): Promise<ListingDTO[]> {
+  if (ids.length === 0) return [];
+  const rows = await prisma.listing.findMany({
+    where: { id: { in: ids } },
+    include: {
+      photos: { orderBy: { position: "asc" } },
+      _count: { select: { favorites: true } }
+    }
+  });
+  return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map((l) => toDTO(l, groupSize));
+}
+
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
 
@@ -116,11 +130,12 @@ export async function GET(req: NextRequest) {
   // Logements des mêmes villes que les autres critères écartent : l'accueil les signale.
   const whereCities: Prisma.ListingWhereInput = { ...online, city: whereAnyRent.city };
 
+  const select = { id: true, totalRent: true, propertyType: true, numberOfRooms: true } as const;
   const [totalInCities, candidates] = await Promise.all([
     prisma.listing.count({ where: whereCities }),
     prisma.listing.findMany({
       where: whereAnyRent,
-      select: { id: true, totalRent: true, propertyType: true, numberOfRooms: true },
+      select,
       orderBy: buildOrderBy(sort)
     })
   ]);
@@ -140,23 +155,16 @@ export async function GET(req: NextRequest) {
   const total = matching.length;
   const pageIds = matching.slice((page - 1) * pageSize, page * pageSize).map((c) => c.id);
 
-  const rawListings = pageIds.length
-    ? await prisma.listing.findMany({
-        where: { id: { in: pageIds } },
-        include: {
-          photos: { orderBy: { position: "asc" } },
-          _count: { select: { favorites: true } }
-        }
-      })
-    : [];
-  const listings = rawListings
-    .sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id))
-    .map((l) => toDTO(l, groupSize));
+  const listings = await loadDTOs(pageIds, groupSize);
+
+  // Aucun résultat : on propose les logements les plus proches de la recherche, dans les mêmes villes.
+  const inCities = total === 0 && totalInCities > 0 ? await prisma.listing.findMany({ where: whereCities, select }) : [];
+  const others = await loadDTOs(closestFirst(inCities, groupSize).slice(0, OTHERS_SHOWN).map((l) => l.id), groupSize);
 
   // Aucun résultat : on indique le loyer le plus bas pour ces critères, s'il y en a un.
   const cheapestPerPersonEuros = total === 0 && candidates.length > 0 ? Math.min(...rentOf.values()) : null;
 
-  return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros, otherCount: totalInCities - total });
+  return NextResponse.json({ listings, total, page, pageSize, cheapestPerPersonEuros, others, otherCount: totalInCities - total });
 }
 
 const differentSchema = z.object({ confirmDifferent: z.literal(true) });
