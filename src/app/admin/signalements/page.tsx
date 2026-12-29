@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { AdminListingLinks } from "@/components/AdminListingLinks";
 import { AdminPage, ViewSwitch } from "@/components/AdminPage";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import { REPORT_REASON_LABELS, REPORT_STATUS_LABELS, type ReportReason, type ReportStatus } from "@/lib/listingReports";
@@ -70,7 +71,7 @@ export default function AdminReportsPage() {
 return (
     <AdminPage
       title="Signalements"
-      intro="Un signalement ne modifie jamais l'annonce. Ouvre « Gérer » pour la corriger ou la masquer, puis marque le signalement comme traité."
+      intro="Regarde d'abord l'annonce. « Traité » : le signalement était juste et tu as fait le nécessaire avec « Gérer ». « Rejeter » : il n'était pas justifié, l'annonce reste comme elle est. Ces deux boutons ne modifient jamais l'annonce."
       action={<ViewSwitch label="Signalements affichés" value={view} onChange={changeView} options={[{ value: "pending", label: "À traiter" }, { value: "handled", label: "Traités" }]} />}
     >
       {error && <p role="alert" className="badge-danger mb-4 rounded-2xl p-4 font-semibold">{error}</p>}
@@ -85,9 +86,9 @@ return (
                 {g.priority && <span className="badge badge-danger mb-2 text-sm">Prioritaire, {g.distinctReporters} personnes</span>}
                 <h2 className="break-words text-lg font-bold">{g.listing.title}</h2>
                 <p className="text-ink-muted">{g.listing.city}, {LISTING_STATUS_LABELS[g.listing.status].toLowerCase()}</p>
+                <AdminListingLinks listing={g.listing} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <a href={g.listing.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-outline">Annonce d'origine</a>
                 <Link href={`/admin/annonces/${g.listing.id}`} className="btn-outline">Gérer</Link>
               </div>
             </div>

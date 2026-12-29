@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AdminListingLinks } from "@/components/AdminListingLinks";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { TodoItem } from "@/lib/adminTodo";
@@ -108,6 +109,9 @@ export function AdminTodoList({ items }: { items: TodoItem[] }) {
           <p role={notice.ok ? "status" : "alert"} className={`rounded-2xl p-4 font-semibold ${notice.ok ? "badge-success" : "badge-danger"}`}>{notice.text}</p>
         </div>
       )}
+      {items.some((i) => i.kind === "report") && (
+        <p className="mb-6 max-w-[66ch] text-ink-muted">Pour un signalement : «&nbsp;Traité&nbsp;» s'il était juste et que tu as fait le nécessaire, «&nbsp;Rejeter&nbsp;» s'il n'était pas justifié.</p>
+      )}
       <ul className="border-t border-brand-200">
         {items.map((item) => {
           const row = describe(item);
@@ -120,6 +124,7 @@ export function AdminTodoList({ items }: { items: TodoItem[] }) {
                 {row.quotes.map((q, i) => (
                   <p key={i} className="mt-2 line-clamp-4 max-w-[66ch] whitespace-pre-line break-words">«&nbsp;{q}&nbsp;»</p>
                 ))}
+                {item.kind !== "message" && <AdminListingLinks listing={item.listing} />}
               </div>
               <div className="mt-3.5 flex shrink-0 flex-wrap gap-2 lg:mt-0">
                 {item.kind === "message" && <a href={`mailto:${item.email}`} className="btn-primary">Répondre par email</a>}

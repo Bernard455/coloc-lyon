@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildTodo, type TodoSources } from "./adminTodo";
 
-const home = (id: string, status: "ACTIVE" | "SUSPICIOUS" | "RENTED" = "ACTIVE") => ({ id, title: id, city: "Lyon", status });
+const home = (id: string, status: "ACTIVE" | "SUSPICIOUS" | "RENTED" = "ACTIVE") => ({ id, title: id, city: "Lyon", status, sourceUrl: "https://example.com" });
 const empty: TodoSources = { reportGroups: [], reviews: [], messages: [], stale: [] };
 const message = { id: "m", firstName: "A", lastName: "B", email: "a@test.fr", subject: "question", message: "Bonjour", createdAt: new Date(0) };
 const group = (id: string, reason: "ALREADY_RENTED" | "WRONG_INFO", status: "ACTIVE" | "RENTED" = "ACTIVE") => ({

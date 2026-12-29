@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { AdminListingLinks } from "@/components/AdminListingLinks";
 import { ADMIN_FIELD, AdminPage } from "@/components/AdminPage";
 import { LISTING_STATUSES, LISTING_STATUS_LABELS, type ListingVisibilityStatus } from "@/lib/listingPermissions";
 import { visibilityNotice } from "@/lib/listingVisibility";
@@ -15,6 +16,7 @@ interface AdminListingRow {
   status: ListingVisibilityStatus;
   freshness: ListingFreshness;
   source: keyof typeof SOURCE_LABELS;
+  sourceUrl: string;
   totalRentEuros: number;
   isSuspicious: boolean;
   createdById: string | null;
@@ -143,6 +145,7 @@ const counts = data?.countsByStatus;
                       {l.city}{l.createdById ? "" : ", sans propriétaire"}{notice ? `, ${notice}` : ""}
                     </p>
                     <p className="text-ink-muted lg:hidden">{l.totalRentEuros} € par mois, {l._count.favorites} favori{l._count.favorites > 1 ? "s" : ""}, {SOURCE_LABELS[l.source] ?? l.source}</p>
+                    <AdminListingLinks listing={l} />
                   </td>
                   <td className="mt-2 block lg:mt-0 lg:table-cell lg:pr-4">
                     <span className="flex flex-wrap gap-1.5">

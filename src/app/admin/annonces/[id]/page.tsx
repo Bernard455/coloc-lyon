@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ADMIN_FIELD, AdminPage } from "@/components/AdminPage";
+import { OriginalListingLink } from "@/components/OriginalListingLink";
 import { ListingForm, type ListingFormInitial } from "@/components/ListingForm";
 import { LISTING_STATUS_LABELS, type ListingVisibilityStatus, type PermissionResult } from "@/lib/listingPermissions";
 import { STATUS_ACTIONS, STATUS_ACTION_LABELS, type StatusAction } from "@/lib/listingAdmin";
@@ -148,7 +149,7 @@ const back = <Link href="/admin/annonces" className="btn-outline">Toutes les ann
   const initial: ListingFormInitial = { ...listing, photos: listing.photos.map((p) => p.url) };
 
   return (
-    <AdminPage title={listing.title} action={<div className="flex flex-wrap gap-2">{back}<Link href={`/listing/${listing.id}`} className="btn-outline">Voir la page publique</Link></div>}>
+    <AdminPage title={listing.title} action={<div className="flex flex-wrap gap-2">{back}<Link href={`/listing/${listing.id}`} className="btn-outline">Voir sur Comparo</Link><OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-primary">Annonce originale</OriginalListingLink></div>}>
       <div className="mb-6 space-y-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className={`badge text-sm ${listing.status === "ACTIVE" ? "badge-success" : listing.status === "SUSPICIOUS" ? "badge-danger" : "badge-warning"}`}>{LISTING_STATUS_LABELS[listing.status]}</span>

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { buildTodo } from "@/lib/adminTodo";
 import { groupReportsByListing } from "@/lib/listingReports";
 
-const LISTING = { id: true, title: true, city: true, status: true } as const;
+const LISTING = { id: true, title: true, city: true, status: true, sourceUrl: true } as const;
 
 /**
  * Lit la file « À traiter ». Côté serveur, à n'appeler qu'après avoir vérifié

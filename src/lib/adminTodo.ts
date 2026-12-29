@@ -11,6 +11,7 @@ interface TodoListing {
   title: string;
   city: string;
   status: ListingVisibilityStatus;
+  sourceUrl: string;
 }
 
 export interface TodoReportGroup {

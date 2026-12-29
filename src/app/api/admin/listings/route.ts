@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
         status: true,
         freshness: true,
         source: true,
+        sourceUrl: true,
         totalRent: true,
         isSuspicious: true,
         createdById: true,
