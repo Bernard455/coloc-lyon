@@ -1,11 +1,17 @@
-import { distanceLabel, searchedModes, transitLabel, type NearbyTransit } from "@/lib/transit";
+import { busesKnown, distanceLabel, searchedModes, transitLabel, type NearbyTransit } from "@/lib/transit";
 
 /** Transports en commun les plus proches d'un logement. `wide` met chaque ligne sur une seule rangée. */
 export function TransitLines({ transit, wide = false }: { transit: NearbyTransit; wide?: boolean }) {
   if (transit.areas.length === 0) return <p className="text-ink-muted">Pas encore disponible dans cette ville</p>;
-  if (transit.lines.length === 0) return <p className="text-ink-muted">Pas de {searchedModes(transit.areas)} à proximité</p>;
+  if (transit.lines.length === 0) {
+    return (
+      <p className="text-ink-muted">
+        Pas de {searchedModes(transit.areas)} à proximité.{!busesKnown(transit.areas) && " Les bus ne sont pas encore connus ici."}
+      </p>
+    );
+  }
 
-  return (
+  const list = (
     <ul className={wide ? "space-y-3" : "space-y-2"}>
       {transit.lines.map((l) => (
         <li key={`${l.mode}-${l.line}`}>
@@ -15,6 +21,13 @@ export function TransitLines({ transit, wide = false }: { transit: NearbyTransit
         </li>
       ))}
     </ul>
+  );
+  if (!wide || busesKnown(transit.areas)) return list;
+  return (
+    <>
+      {list}
+      <p className="mt-3 text-ink-muted">Les bus ne sont pas encore connus ici.</p>
+    </>
   );
 }
 

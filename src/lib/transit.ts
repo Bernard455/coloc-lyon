@@ -72,11 +72,11 @@ export function metersBetween(lat1: number, lon1: number, lat2: number, lon2: nu
   return Math.round(2 * 6_371_000 * Math.asin(Math.sqrt(h)));
 }
 
-/** Les lignes sur rails d'abord ; les bus seulement s'il n'y a rien de plus rapide tout près. */
+/** Les lignes sur rails d'abord ; les bus seulement s'il n'y a ni métro ni tram tout près (un train ne les remplace pas). */
 export function nearestLines(lines: TransitLine[]): TransitLine[] {
   const sorted = lines.slice().sort((a, b) => a.distanceM - b.distanceM || a.line.localeCompare(b.line, "fr", { numeric: true }));
   const rail = sorted.filter((l) => l.mode !== "BUS" && l.distanceM <= RAIL_RADIUS_M).slice(0, MAX_RAIL_LINES);
-  if (rail.some((l) => l.distanceM <= BUS_RADIUS_M)) return rail;
+  if (rail.some((l) => l.mode !== "TRAIN" && l.distanceM <= BUS_RADIUS_M)) return rail;
   return [...rail, ...sorted.filter((l) => l.mode === "BUS" && l.distanceM <= BUS_RADIUS_M).slice(0, MAX_BUS_LINES)];
 }
 
@@ -99,6 +99,11 @@ export function findTransit(home: { latitude: number; longitude: number; postalC
     if (covered) covering.push({ source, url, licence, updatedAt, modes });
   }
   return { lines: nearestLines(Array.from(nearest.values())), areas: covering };
+}
+
+/** Les bus de cet endroit sont-ils dans une de nos listes ? Sinon, il faut le dire. */
+export function busesKnown(areas: NearbyTransit["areas"]): boolean {
+  return areas.some((a) => a.modes.includes("bus"));
 }
 
 /** « métro, tram ni bus », pour dire précisément ce qui a été cherché. */

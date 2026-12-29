@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { distanceLabel, findTransit, metersBetween, nearestLines, searchedModes, transitLabel, type TransitArea, type TransitLine, type TransitStop } from "./transit";
+import { busesKnown, distanceLabel, findTransit, metersBetween, nearestLines, searchedModes, transitLabel, type TransitArea, type TransitLine, type TransitStop } from "./transit";
 import { nearbyTransit, TRANSIT_AREAS } from "./transitAreas";
 
 const line = (mode: TransitLine["mode"], name: string, distanceM: number): TransitLine => ({ mode, line: name, stop: "Arrêt", distanceM });
@@ -15,11 +15,11 @@ describe("transports proches, données réelles", () => {
 
   it("trouve les réseaux des grandes villes, et les bus autour", () => {
     const near = (latitude: number, longitude: number) => nearbyTransit({ latitude, longitude, postalCode: "00000" }).lines.map(transitLabel);
-    expect(near(50.631, 3.0605)).toEqual(["Métro 1", "Métro 2", "Tram"]);
-    expect(near(48.1098, -1.6795)).toEqual(["Métro a", "Métro b"]);
+    expect(near(50.631, 3.0605)).toEqual(["Métro 1", "Métro 2", "Train", "Tram"]);
+    expect(near(48.1098, -1.6795)).toEqual(["Métro a", "Métro b", "Train"]);
     expect(near(48.5836, 7.7446).sort()).toEqual(["Tram A", "Tram B", "Tram C", "Tram D", "Tram F"]);
     expect(near(48.024, -1.746)).toContain("Bus C7");
-    expect(near(43.6057, 1.4487)).toEqual(["Métro A", "Métro B"]);
+    expect(near(43.6057, 1.4487)).toEqual(["Métro A", "Métro B", "Train"]);
     expect(near(43.5622, 1.4631)).toContain("Câble Téléo");
     expect(near(44.8449, -0.5733)).toEqual(expect.arrayContaining(["Tram B", "Tram C", "Tram D"]));
     expect(near(47.2133, -1.558).sort()).toEqual(["Tram 1", "Tram 2", "Tram 3"]);
@@ -28,8 +28,30 @@ describe("transports proches, données réelles", () => {
     expect(lyon).toEqual(expect.arrayContaining(["Métro B", "Métro D", "Tram T1"]));
   });
 
-  it("dit « pas encore » hors des villes couvertes, au lieu de « rien »", () => {
-    expect(nearbyTransit({ latitude: 44.35, longitude: 2.57, postalCode: "12000" })).toEqual({ lines: [], areas: [] });
+  it("trouve les gares partout en France, avec leur nom", () => {
+    const station = (latitude: number, longitude: number, postalCode: string) => nearbyTransit({ latitude, longitude, postalCode }).lines.find((l) => l.mode === "TRAIN")?.stop;
+    expect(station(44.361, 2.58, "12000")).toBe("Gare de Rodez");
+    expect(station(47.995, 0.192, "72000")).toBe("Gare du Mans");
+    expect(station(45.7605, 4.858, "69003")).toBe("Gare de Lyon Part Dieu");
+    expect(station(43.303, 5.381, "13001")).toBe("Gare de Marseille Saint-Charles");
+    expect(station(43.7045, 7.262, "06000")).toBe("Gare de Nice-Ville");
+  });
+
+  it("dit clairement ce qui n'est pas connu", () => {
+    // Loin de toute gare : pas de train, mais on ne prétend rien sur les bus.
+    const rural = nearbyTransit({ latitude: 44.65, longitude: 2.75, postalCode: "12140" });
+    expect(rural.lines).toEqual([]);
+    expect(searchedModes(rural.areas)).toBe("train régulier");
+    expect(busesKnown(rural.areas)).toBe(false);
+    expect(busesKnown(nearbyTransit({ latitude: 45.7537, longitude: 4.847, postalCode: "69007" }).areas)).toBe(true);
+    // Corse : aucune liste.
+    expect(nearbyTransit({ latitude: 41.92, longitude: 8.738, postalCode: "20000" })).toEqual({ lines: [], areas: [] });
+  });
+
+  it("ne compte pas deux fois les gares d'Île-de-France", () => {
+    const { lines, areas } = nearbyTransit({ latitude: 48.8443, longitude: 2.3744, postalCode: "75012" });
+    expect(lines.filter((l) => l.mode === "TRAIN" && l.line === "").length).toBeLessThanOrEqual(1);
+    expect(areas.map((a) => a.source)).toEqual(["Île-de-France Mobilités"]);
   });
 
   it("ne contient que des arrêts bien formés", () => {
@@ -58,6 +80,7 @@ describe("choix des lignes", () => {
   it("propose les bus quand rien sur rails n'est tout près", () => {
     expect(findTransit(home, [area([at("BUS", "35", 120), at("TRAIN", "", 900), at("BUS", "9", 800)])]).lines.map(transitLabel)).toEqual(["Train", "Bus 35"]);
     expect(findTransit(home, [area([at("BUS", "35", 120), at("METRO", "B", 300)])]).lines.map(transitLabel)).toEqual(["Métro B"]);
+    expect(findTransit(home, [area([at("BUS", "35", 120), at("TRAIN", "", 300)])]).lines.map(transitLabel)).toEqual(["Train", "Bus 35"]);
   });
 
   it("reconnaît une commune couverte même sans arrêt tout près", () => {
