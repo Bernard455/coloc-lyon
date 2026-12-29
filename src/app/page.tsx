@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { AdSlot } from "@/components/AdSlot";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HouseIllustration } from "@/components/HouseIllustration";
 import { GroupSearchBar } from "@/components/GroupSearchBar";
@@ -11,6 +12,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { Filters } from "@/components/Filters";
 import { ListingCard } from "@/components/ListingCard";
 import { Toast, type ToastState } from "@/components/Toast";
+import { hasAdAfter } from "@/lib/adSlots";
 import { ALL_FRANCE, expandSelection, toggleOption, type CitySelection } from "@/lib/citySearch";
 import { COMPARE_FULL, MAX_COMPARED, summarizeComparison, toggleCompared } from "@/lib/comparison";
 import { parseSearchQuery, mergeIntentIntoFilters } from "@/lib/nlpSearch";
@@ -220,6 +222,8 @@ export default function HomePage() {
           onSubmit={() => document.getElementById("resultats")?.scrollIntoView({ behavior: "smooth" })}
         />
 
+        <AdSlot name="home-top" />
+
         <section id="resultats" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-20 pt-14 sm:px-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -251,17 +255,19 @@ export default function HomePage() {
 
           {!failed && listings.length > 0 && view === "list" && (
             <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
-              {listings.map((listing) => (
-                <ListingCard
-                  key={listing.id}
-                  listing={listing}
-                  groupSize={filters.groupSize}
-                  onToggleFavorite={toggleFavorite}
-                  isFavorite={favorites.has(listing.id)}
-                  onToggleCompare={() => toggleCompare(listing)}
-                  isCompared={compared.some((l) => l.id === listing.id)}
-                  canShare
-                />
+              {listings.map((listing, i) => (
+                <Fragment key={listing.id}>
+                  <ListingCard
+                    listing={listing}
+                    groupSize={filters.groupSize}
+                    onToggleFavorite={toggleFavorite}
+                    isFavorite={favorites.has(listing.id)}
+                    onToggleCompare={() => toggleCompare(listing)}
+                    isCompared={compared.some((l) => l.id === listing.id)}
+                    canShare
+                  />
+                  {hasAdAfter(i, listings.length) && <AdSlot name="home-results" />}
+                </Fragment>
               ))}
             </div>
           )}

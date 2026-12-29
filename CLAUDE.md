@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-29 : tsc propre, **261 tests / 37 fichiers** verts.
+- État de référence au 2026-12-29 : tsc propre, **265 tests / 38 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -87,6 +87,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - **Aucune requête automatique** vers LeBonCoin, SeLoger, PAP, etc. ; aucun contournement d'anti-robot. Sources partenaires légales seulement (voir `src/scrapers/README.md`).
 - Jamais de suppression automatique d'une annonce sur son seul âge ni après une seule erreur technique ; toute action automatique laisse une trace restaurable.
 - Publicité / liens commerciaux toujours étiquetés (« sponsorisé », « lien partenaire »), sans effet sur l'ordre des résultats. Le score qualité a été retiré (décision de Bernard) : montrer des faits, garder l'alerte « Annonce à vérifier ».
+- Emplacements publicitaires : `AdSlot` + `src/lib/adSlots.ts`, **éteints** (`ADS_ENABLED = false`, vérifié par un test). Ne jamais les allumer ni en ajouter sans accord explicite de Bernard.
 - Rester dans les offres gratuites ; signaler tout service payant ; aucune dépendance sans accord.
 
 ## 8. Git

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { jsonForScript } from "@/lib/safeJson";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { ListingGallery } from "@/components/ListingGallery";
+import { AdSlot } from "@/components/AdSlot";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TransitCredit, TransitLines } from "@/components/TransitLines";
 import { nearbyTransit } from "@/lib/transitAreas";
@@ -148,40 +149,43 @@ export default async function ListingDetailPage(props: {
           </div>
 
           {/* Sur téléphone, ce bloc suit le titre et le bouton orange est dans la barre du bas. */}
-          <aside className="mt-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start lg:rounded-xl2 lg:border-2 lg:border-brand-200 lg:p-7 lg:shadow-search">
-            <p className="font-display text-[52px] font-bold leading-none tracking-tight text-brand-500">{pricePerPerson.toLocaleString("fr-FR")} €</p>
-            <p className="mt-1.5 text-lg font-semibold">{rent.caption}</p>
-            <p className="mt-0.5 text-ink-muted">{rent.detail}</p>
+          <div className="mt-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
+            <aside className="lg:rounded-xl2 lg:border-2 lg:border-brand-200 lg:p-7 lg:shadow-search">
+              <p className="font-display text-[52px] font-bold leading-none tracking-tight text-brand-500">{pricePerPerson.toLocaleString("fr-FR")} €</p>
+              <p className="mt-1.5 text-lg font-semibold">{rent.caption}</p>
+              <p className="mt-0.5 text-ink-muted">{rent.detail}</p>
 
-            <div className="mt-6 hidden lg:block">
-              <OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-accent min-h-[56px] w-full whitespace-nowrap px-3">
-                Voir l'annonce originale
-              </OriginalListingLink>
-              {site && <p className="mt-2 text-center text-ink-muted">sur {site}</p>}
-            </div>
-
-            {listing.status === "ACTIVE" && (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-1">
-                <ShareListingButton listingId={listing.id} title={listing.title} className="btn-outline min-h-[48px] rounded-2xl px-2" />
-                <FavoriteButton listingId={listing.id} initialFavorite={isFavorite} />
+              <div className="mt-6 hidden lg:block">
+                <OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-accent min-h-[56px] w-full whitespace-nowrap px-3">
+                  Voir l'annonce originale
+                </OriginalListingLink>
+                {site && <p className="mt-2 text-center text-ink-muted">sur {site}</p>}
               </div>
-            )}
 
-            {hasContact && (
-              <div className="mt-5 border-t-2 border-brand-200 pt-4">
-                {listing.agencyName && <p><span className="text-ink-muted">Agence :</span> {listing.agencyName}</p>}
-                {listing.contactName && <p><span className="text-ink-muted">Contact :</span> {listing.contactName}</p>}
-                {listing.openingHours && <p><span className="text-ink-muted">Horaires :</span> {listing.openingHours}</p>}
-                <ul>
-                  {contacts.map((c) => (
-                    <li key={c.href}>
-                      <a href={c.href} {...(c.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-[44px] items-center break-all font-semibold underline underline-offset-4">{c.label}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </aside>
+              {listing.status === "ACTIVE" && (
+                <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-1">
+                  <ShareListingButton listingId={listing.id} title={listing.title} className="btn-outline min-h-[48px] rounded-2xl px-2" />
+                  <FavoriteButton listingId={listing.id} initialFavorite={isFavorite} />
+                </div>
+              )}
+
+              {hasContact && (
+                <div className="mt-5 border-t-2 border-brand-200 pt-4">
+                  {listing.agencyName && <p><span className="text-ink-muted">Agence :</span> {listing.agencyName}</p>}
+                  {listing.contactName && <p><span className="text-ink-muted">Contact :</span> {listing.contactName}</p>}
+                  {listing.openingHours && <p><span className="text-ink-muted">Horaires :</span> {listing.openingHours}</p>}
+                  <ul>
+                    {contacts.map((c) => (
+                      <li key={c.href}>
+                        <a href={c.href} {...(c.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-[44px] items-center break-all font-semibold underline underline-offset-4">{c.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </aside>
+            <AdSlot name="listing-side" />
+          </div>
 
           <div className="space-y-10 lg:col-start-1">
             <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-x-4 gap-y-5 border-y-2 border-brand-200 py-5">
