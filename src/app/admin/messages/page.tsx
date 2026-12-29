@@ -43,15 +43,15 @@ export default function AdminMessagesPage() {
         <h1 className="text-2xl font-bold">
           📬 Messages {unreadCount > 0 && <span className="badge badge-warning ml-2">{unreadCount} non lu{unreadCount > 1 ? "s" : ""}</span>}
         </h1>
-        <div className="flex overflow-hidden rounded-full border border-gray-200 text-sm dark:border-gray-700">
+        <div className="flex overflow-hidden rounded-full border border-brand-200 text-sm">
           <button onClick={() => setShowArchived(false)} className={`px-4 py-1.5 ${!showArchived ? "bg-brand-500 text-white" : ""}`}>Boîte de réception</button>
           <button onClick={() => setShowArchived(true)} className={`px-4 py-1.5 ${showArchived ? "bg-brand-500 text-white" : ""}`}>Archivés</button>
         </div>
       </div>
 
-      {loading && <p className="text-gray-500">Chargement…</p>}
+      {loading && <p className="text-ink-muted">Chargement…</p>}
       {!loading && visible.length === 0 && (
-        <p className="text-gray-500">{showArchived ? "Aucun message archivé." : "Aucun message pour l'instant."}</p>
+        <p className="text-ink-muted">{showArchived ? "Aucun message archivé." : "Aucun message pour l'instant."}</p>
       )}
 
       <div className="space-y-3">
@@ -60,9 +60,9 @@ export default function AdminMessagesPage() {
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-medium">
-                  {m.firstName} {m.lastName} · <span className="text-gray-500">{m.subject}</span>
+                  {m.firstName} {m.lastName} · <span className="text-ink-muted">{m.subject}</span>
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-ink-muted">
                   <a href={`mailto:${m.email}`} className="underline">{m.email}</a> ·{" "}
                   {new Date(m.createdAt).toLocaleString("fr-FR")}
                 </p>
@@ -78,7 +78,7 @@ export default function AdminMessagesPage() {
                 </button>
               </div>
             </div>
-            <p className="whitespace-pre-line text-sm text-gray-700 dark:text-gray-300">{m.message}</p>
+            <p className="whitespace-pre-line text-sm text-ink-muted">{m.message}</p>
           </div>
         ))}
       </div>

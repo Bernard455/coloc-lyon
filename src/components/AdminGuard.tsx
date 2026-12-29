@@ -23,14 +23,14 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   }, [status]);
 
   if (status === "loading" || isStaff === null) {
-    return <main className="mx-auto max-w-2xl px-4 py-8"><p className="text-gray-500">Chargement…</p></main>;
+    return <main className="mx-auto max-w-2xl px-4 py-8"><p className="text-ink-muted">Chargement…</p></main>;
   }
 
   if (status !== "authenticated" || !isStaff) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
         <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à l'accueil</a>
-        <p className="text-gray-500">
+        <p className="text-ink-muted">
           {status !== "authenticated"
             ? "Connecte-toi avec un compte autorisé pour accéder à cette page."
             : "Ton compte n'a pas les droits pour accéder à cette page."}

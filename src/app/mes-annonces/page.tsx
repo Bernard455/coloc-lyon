@@ -90,10 +90,10 @@ export default function MyListingsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <Link href={`/listing/${l.id}`} className="text-lg font-bold hover:underline">{l.title}</Link>
-                      <p className="text-ink-muted dark:text-gray-400">
+                      <p className="text-ink-muted">
                         {l.city}, {l.numberOfRooms} chambre{l.numberOfRooms > 1 ? "s" : ""}, {l.totalRentEuros.toLocaleString("fr-FR")} € en tout
                       </p>
-                      <p className="text-sm text-ink-muted dark:text-gray-400">
+                      <p className="text-sm text-ink-muted">
                         Ajoutée le {new Date(l.createdAt).toLocaleDateString("fr-FR")}, {l.favorites} favori{l.favorites > 1 ? "s" : ""}
                       </p>
                     </div>
@@ -111,7 +111,7 @@ export default function MyListingsPage() {
                           <button type="button" disabled={busyId === l.id} onClick={() => run(l.id, "REMOVE")} className="chip disabled:opacity-50">Demander le retrait</button>
                         </>
                       )}
-                      {online && l.removalRequested && <p className="self-center font-semibold text-ink-muted dark:text-gray-400">Demande envoyée, l'équipe vérifie</p>}
+                      {online && l.removalRequested && <p className="self-center font-semibold text-ink-muted">Demande envoyée, l'équipe vérifie</p>}
                     </div>
                   )}
                 </li>

@@ -53,7 +53,7 @@ export default function ContactPage() {
         <a href="/" className="mb-6 inline-block text-sm text-brand-600 hover:underline">← Retour à l'accueil</a>
         <p className="text-2xl">✅</p>
         <h1 className="mt-2 text-xl font-bold">Message envoyé</h1>
-        <p className="mt-2 text-gray-500">Merci, ton message a bien été enregistré. On te répond dès que possible.</p>
+        <p className="mt-2 text-ink-muted">Merci, ton message a bien été enregistré. On te répond dès que possible.</p>
       </main>
     );
   }
@@ -62,7 +62,7 @@ export default function ContactPage() {
     <main className="mx-auto max-w-xl px-4 py-10">
       <a href="/" className="mb-6 inline-block text-sm text-brand-600 hover:underline">← Retour à l'accueil</a>
       <h1 className="mb-2 text-2xl font-bold">Nous contacter</h1>
-      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-6 text-sm text-ink-muted">
         Une question, un bug à signaler, une annonce suspecte ? Écris-nous.
       </p>
 
@@ -70,22 +70,22 @@ export default function ContactPage() {
         <div className="grid grid-cols-2 gap-4">
           <label className="text-sm font-medium">
             Prénom *
-            <input name="firstName" required maxLength={80} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input name="firstName" required maxLength={80} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
           </label>
           <label className="text-sm font-medium">
             Nom *
-            <input name="lastName" required maxLength={80} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input name="lastName" required maxLength={80} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
           </label>
         </div>
 
         <label className="block text-sm font-medium">
           Email *
-          <input name="email" type="email" required className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+          <input name="email" type="email" required className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
         </label>
 
         <label className="block text-sm font-medium">
           Motif *
-          <select name="subject" required defaultValue="" className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900">
+          <select name="subject" required defaultValue="" className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 ">
             <option value="" disabled>Choisir un motif</option>
             {MOTIFS.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
@@ -93,7 +93,7 @@ export default function ContactPage() {
 
         <label className="block text-sm font-medium">
           Message *
-          <textarea name="message" required rows={5} minLength={10} maxLength={5000} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+          <textarea name="message" required rows={5} minLength={10} maxLength={5000} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
         </label>
 
         {/* Champ piège pour les robots : invisible et ignoré au clavier. */}
@@ -101,7 +101,7 @@ export default function ContactPage() {
           <label>Ne pas remplir <input name="website" tabIndex={-1} autoComplete="off" /></label>
         </div>
 
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-ink-muted">
           En envoyant ce message, tu acceptes notre{" "}
           <a href="/confidentialite" className="underline">politique de confidentialité</a>.
         </p>

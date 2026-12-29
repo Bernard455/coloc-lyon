@@ -105,7 +105,7 @@ export default function AdminListingsPage() {
             value={q}
             onChange={(e) => { setQ(e.target.value); setPage(1); }}
             placeholder="Titre, ville, adresse, quartier"
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
           />
         </label>
         <label className="text-sm font-medium">
@@ -113,7 +113,7 @@ export default function AdminListingsPage() {
           <select
             value={status}
             onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
           >
             <option value="">Tous</option>
             {LISTING_STATUSES.map((s) => <option key={s} value={s}>{LISTING_STATUS_LABELS[s]}</option>)}
@@ -124,7 +124,7 @@ export default function AdminListingsPage() {
           <select
             value={source}
             onChange={(e) => { setSource(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
           >
             <option value="">Toutes</option>
             {LISTING_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -135,7 +135,7 @@ export default function AdminListingsPage() {
           <select
             value={freshness}
             onChange={(e) => { setFreshness(e.target.value); setPage(1); }}
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
           >
             <option value="">Toutes</option>
             {Object.entries(FRESHNESS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -144,14 +144,14 @@ export default function AdminListingsPage() {
       </div>
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      {loading && !data && <p className="text-gray-500">Chargement…</p>}
-      {data && data.listings.length === 0 && <p className="text-gray-500">Aucune annonce ne correspond à ces filtres.</p>}
+      {loading && !data && <p className="text-ink-muted">Chargement…</p>}
+      {data && data.listings.length === 0 && <p className="text-ink-muted">Aucune annonce ne correspond à ces filtres.</p>}
 
       {data && data.listings.length > 0 && (
-        <div className="overflow-x-auto rounded-xl2 border border-gray-100 dark:border-gray-800">
+        <div className="overflow-x-auto rounded-xl2 border border-brand-200">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-100 text-left text-gray-400 dark:border-gray-800">
+              <tr className="border-b border-brand-200 text-left text-ink-muted">
                 <th className="p-3">Annonce</th>
                 <th className="p-3">Statut</th>
                 <th className="p-3">Loyer</th>
@@ -163,10 +163,10 @@ export default function AdminListingsPage() {
             </thead>
             <tbody>
               {data.listings.map((l) => (
-                <tr key={l.id} className="border-b border-gray-50 dark:border-gray-900">
+                <tr key={l.id} className="border-b border-brand-200">
                   <td className="p-3">
                     <a href={`/admin/annonces/${l.id}`} className="font-medium text-brand-600 hover:underline">{l.title}</a>
-                    <p className="text-xs text-gray-400">{l.city}{l.createdById ? "" : " · sans propriétaire"}{visibilityNotice(l) ? ` · ${visibilityNotice(l)}` : ""}</p>
+                    <p className="text-xs text-ink-muted">{l.city}{l.createdById ? "" : " · sans propriétaire"}{visibilityNotice(l) ? ` · ${visibilityNotice(l)}` : ""}</p>
                   </td>
                   <td className="p-3">
                     <span className={`badge ${STATUS_BADGE[l.status]}`}>{LISTING_STATUS_LABELS[l.status]}</span>
@@ -176,7 +176,7 @@ export default function AdminListingsPage() {
                   <td className="p-3">{l.totalRentEuros} €</td>
                   <td className="p-3">{l._count.favorites}</td>
                   <td className="p-3 text-xs">{l.source}</td>
-                  <td className="p-3 text-xs text-gray-400">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>
+                  <td className="p-3 text-xs text-ink-muted">{new Date(l.updatedAt).toLocaleDateString("fr-FR")}</td>
                   <td className="p-3">
                     <a href={`/admin/annonces/${l.id}`} className="btn-secondary px-3 py-1 text-xs">Gérer</a>
                   </td>

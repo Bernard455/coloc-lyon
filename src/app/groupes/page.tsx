@@ -13,7 +13,7 @@ interface GroupSummary {
   _count: { members: number; favorites: number };
 }
 
-const FIELD = "mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-white px-4 text-ink";
+const FIELD = "mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-surface px-4 text-ink";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
@@ -126,7 +126,7 @@ export default function GroupsPage() {
                       window.history.replaceState(null, "", "/groupes");
                     });
                   }}
-                  className="rounded-xl2 border-2 border-brand-200 p-7 dark:border-gray-700"
+                  className="rounded-xl2 border-2 border-brand-200 p-7"
                 >
                   <h2 className="font-display text-2xl font-bold tracking-tight">Rejoindre un groupe</h2>
                   <label className="mt-4 block font-semibold">

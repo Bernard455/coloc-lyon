@@ -55,7 +55,7 @@ export default function AdminUtilisateursPage() {
   if (loading) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
-        <p className="text-gray-500">Chargement…</p>
+        <p className="text-ink-muted">Chargement…</p>
       </main>
     );
   }
@@ -64,7 +64,7 @@ export default function AdminUtilisateursPage() {
     <main className="mx-auto max-w-2xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
       <h1 className="mb-2 text-2xl font-bold">👤 Utilisateurs et rôles</h1>
-      <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-4 text-sm text-ink-muted">
         Un utilisateur doit s'être connecté au moins une fois pour apparaître dans cette liste. Les changements
         sont appliqués immédiatement.
       </p>
@@ -79,7 +79,7 @@ export default function AdminUtilisateursPage() {
         <p className={`mb-4 text-sm ${message.type === "ok" ? "text-emerald-600" : "text-red-600"}`}>{message.text}</p>
       )}
 
-      {users.length === 0 && <p className="text-sm text-gray-400">Aucun utilisateur pour l'instant.</p>}
+      {users.length === 0 && <p className="text-sm text-ink-muted">Aucun utilisateur pour l'instant.</p>}
 
       <div className="space-y-3">
         {users.map((user) => {
@@ -89,7 +89,7 @@ export default function AdminUtilisateursPage() {
             <div key={user.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="min-w-0">
                 <p className="truncate font-medium">{user.name || "Sans nom"}</p>
-                <p className="truncate text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                <p className="truncate text-sm text-ink-muted">{user.email}</p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {isSelf && <span className="badge badge-success">C'est toi</span>}
                   {user.isEnvAdmin && <span className="badge badge-warning">Admin via ADMIN_EMAILS</span>}
@@ -99,7 +99,7 @@ export default function AdminUtilisateursPage() {
                 value={user.isEnvAdmin ? "ADMIN" : user.role}
                 disabled={locked || savingId === user.id}
                 onChange={(e) => changeRole(user.id, e.target.value as AppRole)}
-                className="rounded-lg border border-gray-200 px-3 py-2 text-sm disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900"
+                className="rounded-lg border border-brand-200 px-3 py-2 text-sm disabled:opacity-60 "
               >
                 {ROLES.map((role) => (
                   <option key={role} value={role}>{ROLE_LABELS[role]}</option>

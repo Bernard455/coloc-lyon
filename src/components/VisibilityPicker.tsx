@@ -31,7 +31,7 @@ export function VisibilityPicker({ groups, value, onChange }: Props) {
           const checked = value.visibility === v;
           const disabled = noGroup && v !== "PUBLIC";
           return (
-            <label key={v} className={`rounded-2xl border-2 bg-white p-4 ${checked ? "border-brand-500" : "border-brand-200"} ${disabled ? "opacity-50" : "cursor-pointer"}`}>
+            <label key={v} className={`rounded-2xl border-2 bg-surface p-4 ${checked ? "border-brand-500" : "border-brand-200"} ${disabled ? "opacity-50" : "cursor-pointer"}`}>
               <span className="flex items-center gap-2 font-bold">
                 <input
                   type="radio"
@@ -52,7 +52,7 @@ export function VisibilityPicker({ groups, value, onChange }: Props) {
       {value.visibility !== "PUBLIC" && groups.length > 1 && (
         <label className="mt-4 block font-semibold">
           Quel groupe ?
-          <select value={value.groupId} onChange={(e) => onChange({ ...value, groupId: e.target.value })} className="mt-1 min-h-[44px] w-full rounded-2xl border-2 border-brand-200 bg-white px-4">
+          <select value={value.groupId} onChange={(e) => onChange({ ...value, groupId: e.target.value })} className="mt-1 min-h-[44px] w-full rounded-2xl border-2 border-brand-200 bg-surface px-4">
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
         </label>

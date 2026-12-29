@@ -10,7 +10,7 @@ export async function AdminOnly({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-md px-4 py-20 text-center">
         <p className="text-4xl">🔒</p>
         <h1 className="mt-4 text-xl font-bold">Réservé aux administrateurs</h1>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-sm text-ink-muted">
           Cette page est réservée aux administrateurs.{" "}
           <a href="/admin/messages" className="underline">Retour aux messages</a> ou{" "}
           <a href="/" className="underline">à l'accueil</a>.

@@ -103,7 +103,7 @@ export function ExistingListingPanel({ existing, sourceUrl, payload, onDifferent
       )}
       {state === "busy" && <p className="mt-4">Comparaison des photos…</p>}
       {message && <p className="mt-4 font-semibold">{message}</p>}
-      <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
+      <div className="mt-5 rounded-2xl bg-surface p-4 text-ink">
         <p className="mb-3 font-semibold">Partage-la à ton groupe :</p>
         <ShareToGroups listingId={existing.id} />
       </div>

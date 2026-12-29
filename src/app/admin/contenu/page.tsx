@@ -74,7 +74,7 @@ export default function AdminContenuPage() {
   if (loading || !content) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
-        <p className="text-gray-500">Chargement…</p>
+        <p className="text-ink-muted">Chargement…</p>
       </main>
     );
   }
@@ -83,8 +83,8 @@ export default function AdminContenuPage() {
     <main className="mx-auto max-w-2xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
       <h1 className="mb-2 text-2xl font-bold">📝 Contenu du site</h1>
-      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-        Coordonnées légales (remplacent les <code className="rounded bg-gray-100 px-1 dark:bg-gray-800">[À compléter]</code> sur /mentions-legales) et questions fréquentes affichées sur /aide.
+      <p className="mb-6 text-sm text-ink-muted">
+        Coordonnées légales (remplacent les <code className="rounded bg-brand-50 px-1">[À compléter]</code> sur /mentions-legales) et questions fréquentes affichées sur /aide.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -94,7 +94,7 @@ export default function AdminContenuPage() {
             <input
               value={content.brandName}
               onChange={(e) => setContent({ ...content, brandName: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -102,7 +102,7 @@ export default function AdminContenuPage() {
             <input
               value={content.tagline}
               onChange={(e) => setContent({ ...content, tagline: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -110,7 +110,7 @@ export default function AdminContenuPage() {
             <input
               value={content.ownerName}
               onChange={(e) => setContent({ ...content, ownerName: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -118,7 +118,7 @@ export default function AdminContenuPage() {
             <input
               value={content.ownerAddress}
               onChange={(e) => setContent({ ...content, ownerAddress: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -127,7 +127,7 @@ export default function AdminContenuPage() {
               type="email"
               value={content.ownerEmail}
               onChange={(e) => setContent({ ...content, ownerEmail: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -135,7 +135,7 @@ export default function AdminContenuPage() {
             <input
               value={content.ownerPhone}
               onChange={(e) => setContent({ ...content, ownerPhone: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
           <label className="block text-sm font-medium">
@@ -144,7 +144,7 @@ export default function AdminContenuPage() {
               type="date"
               value={content.legalUpdatedAt}
               onChange={(e) => setContent({ ...content, legalUpdatedAt: e.target.value })}
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+              className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
             />
           </label>
         </div>
@@ -158,18 +158,18 @@ export default function AdminContenuPage() {
           </div>
 
           {content.faqItems.length === 0 && (
-            <p className="text-sm text-gray-400">Aucune question pour l'instant.</p>
+            <p className="text-sm text-ink-muted">Aucune question pour l'instant.</p>
           )}
 
           {content.faqItems.map((item, index) => (
-            <div key={index} className="space-y-2 rounded-xl2 border border-gray-100 p-4 dark:border-gray-800">
+            <div key={index} className="space-y-2 rounded-xl2 border border-brand-200 p-4">
               <div className="flex items-start justify-between gap-2">
                 <label className="block flex-1 text-sm font-medium">
                   Question
                   <input
                     value={item.q}
                     onChange={(e) => updateFaqItem(index, "q", e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+                    className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
                   />
                 </label>
                 <div className="mt-6 flex gap-1">
@@ -184,7 +184,7 @@ export default function AdminContenuPage() {
                   value={item.a}
                   onChange={(e) => updateFaqItem(index, "a", e.target.value)}
                   rows={3}
-                  className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+                  className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
                 />
               </label>
             </div>

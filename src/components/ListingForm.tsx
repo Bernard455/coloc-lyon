@@ -14,7 +14,7 @@ const PROPERTY_TYPES = [
   { value: "SINGLE_ROOM", label: "Chambre individuelle" }
 ];
 
-const INPUT = "mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900";
+const INPUT = "mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 ";
 
 // "" = inconnu (non envoyé), "yes" = oui, "no" = non
 function triState(value: FormDataEntryValue | null): boolean | undefined {
@@ -234,7 +234,7 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
 
         <label className="text-sm font-medium">
           Loyer (€/mois) *
-          <span className="block font-normal text-ink-muted dark:text-gray-400">Chambre individuelle : le loyer de la chambre. Sinon : celui de tout le logement.</span>
+          <span className="block font-normal text-ink-muted">Chambre individuelle : le loyer de la chambre. Sinon : celui de tout le logement.</span>
           <input name="totalRentEuros" type="number" required min={1} step="0.01" defaultValue={values.totalRent !== undefined ? values.totalRent / 100 : undefined} className={INPUT} />
         </label>
 
@@ -257,7 +257,7 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
           <input name="numberOfRooms" type="number" required min={1} max={10} defaultValue={values.numberOfRooms} className={INPUT} />
         </label>
 
-        <div className="sm:col-span-2 rounded-xl2 border border-gray-100 p-4 dark:border-gray-800">
+        <div className="sm:col-span-2 rounded-xl2 border border-brand-200 p-4">
           <p className="mb-3 text-sm font-semibold">Localisation</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium sm:col-span-2">
@@ -309,7 +309,7 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
                 {geocodeResult.confidence === "high" ? "Adresse localisée avec précision" : "Adresse trouvée, à vérifier"}
               </p>
               <p className="mt-1 text-xs">{geocodeResult.formattedAddress}</p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-ink-muted">
                 {geocodeResult.latitude.toFixed(5)}, {geocodeResult.longitude.toFixed(5)}
               </p>
             </div>
@@ -324,9 +324,9 @@ export function ListingForm({ initial, suggested, submitLabel, lockSourceUrl = f
 
       <PhotoPicker value={photos} onChange={setPhotos} allowLinks={allowPhotoLinks} />
 
-      <details open={Boolean(initial)} className="rounded-xl2 border border-brand-200 p-4 dark:border-gray-700">
+      <details open={Boolean(initial)} className="rounded-xl2 border border-brand-200 p-4">
         <summary className="min-h-[44px] cursor-pointer content-center font-semibold">Informations facultatives : équipements, contact</summary>
-        <p className="mb-4 mt-2 text-sm text-ink-muted dark:text-gray-400">
+        <p className="mb-4 mt-2 text-sm text-ink-muted">
           N'indique le nom, le téléphone ou l'email d'un particulier que s'il est d'accord : le lien d'origine suffit pour le contacter.
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

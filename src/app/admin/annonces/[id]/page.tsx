@@ -137,7 +137,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
       </main>
     );
   }
-  if (!data) return <main className="mx-auto max-w-3xl px-4 py-8 text-gray-500">Chargement…</main>;
+  if (!data) return <main className="mx-auto max-w-3xl px-4 py-8 text-ink-muted">Chargement…</main>;
 
   const { listing, events, permissions } = data;
   const initial: ListingFormInitial = { ...listing, photos: listing.photos.map((p) => p.url) };
@@ -149,7 +149,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{listing.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-sm text-ink-muted">
             <span className={`badge ${listing.status === "ACTIVE" ? "badge-success" : listing.status === "SUSPICIOUS" ? "badge-danger" : "badge-warning"}`}>
               {LISTING_STATUS_LABELS[listing.status]}
             </span>{" "}
@@ -157,7 +157,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
             {" "}· {listing._count.favorites} favori{listing._count.favorites > 1 ? "s" : ""}
           </p>
           {listing.status === "ACTIVE" && (
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-sm text-ink-muted">
               Fiabilité : <span className={`badge ${listing.freshness === "OK" ? "badge-success" : "badge-warning"}`}>{FRESHNESS_LABELS[listing.freshness]}</span>{" "}
               · {listing.lastVerifiedAt ? `Confirmée le ${new Date(listing.lastVerifiedAt).toLocaleDateString("fr-FR")}` : "Jamais confirmée"}
             </p>
@@ -175,7 +175,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
           {permissions.edit.allowed ? (
             <ListingForm key={formKey} initial={initial} allowPhotoLinks submitLabel="Enregistrer les modifications" onSubmit={save} />
           ) : (
-            <p className="text-sm text-gray-500">{permissions.edit.reason}</p>
+            <p className="text-sm text-ink-muted">{permissions.edit.reason}</p>
           )}
         </section>
 
@@ -189,7 +189,7 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={500}
                 rows={2}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+                className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
               />
             </label>
             {permissions.confirmAvailable.allowed && (
@@ -220,24 +220,24 @@ export default function AdminListingDetailPage(props: { params: Promise<{ id: st
               🗑️ Supprimer définitivement
             </button>
             {!permissions.deletePermanently.allowed && (
-              <p className="text-xs text-gray-400">{permissions.deletePermanently.reason}</p>
+              <p className="text-xs text-ink-muted">{permissions.deletePermanently.reason}</p>
             )}
           </div>
 
           <div className="card p-4">
             <h2 className="mb-3 font-semibold">Historique</h2>
             {events.length === 0 ? (
-              <p className="text-sm text-gray-500">Aucun événement enregistré (annonce antérieure au journal).</p>
+              <p className="text-sm text-ink-muted">Aucun événement enregistré (annonce antérieure au journal).</p>
             ) : (
               <ol className="space-y-3 text-sm">
                 {events.map((e) => (
                   <li key={e.id} className="border-l-2 border-brand-500 pl-3">
                     <p className="font-medium">{EVENT_TYPE_LABELS[e.type] ?? e.type}</p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-ink-muted">
                       {new Date(e.createdAt).toLocaleString("fr-FR")} · {ACTOR_LABELS[e.actorKind] ?? e.actorKind}
                     </p>
-                    {describeMetadata(e.metadata) && <p className="text-xs text-gray-500">{describeMetadata(e.metadata)}</p>}
-                    {e.reason && <p className="text-xs italic text-gray-500">« {e.reason} »</p>}
+                    {describeMetadata(e.metadata) && <p className="text-xs text-ink-muted">{describeMetadata(e.metadata)}</p>}
+                    {e.reason && <p className="text-xs italic text-ink-muted">« {e.reason} »</p>}
                   </li>
                 ))}
               </ol>

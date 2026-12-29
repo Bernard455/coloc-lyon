@@ -119,7 +119,7 @@ export default async function ListingDetailPage(props: {
       <SiteHeader />
       <main className="mx-auto max-w-6xl pb-10 sm:px-6 sm:pb-16">
         <div className="flex flex-wrap items-center justify-between gap-x-4 px-5 pb-2 sm:px-0">
-          <Link href="/" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-brand-600 hover:underline dark:text-brand-300">
+          <Link href="/" className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-brand-600 hover:underline">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
             Retour aux résultats
           </Link>
@@ -141,23 +141,23 @@ export default async function ListingDetailPage(props: {
               </p>
             )}
             <h1 className="title-display text-balance break-words text-3xl leading-[1.08] sm:text-[42px]">{listing.title}</h1>
-            <p className="mt-2.5 text-lg text-ink-muted dark:text-gray-400">
+            <p className="mt-2.5 text-lg text-ink-muted">
               {place}
               {listing.address.trim() !== listing.city && <span className="block text-base">{listing.address}</span>}
             </p>
           </div>
 
           {/* Sur téléphone, ce bloc suit le titre et le bouton orange est dans la barre du bas. */}
-          <aside className="mt-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start lg:rounded-xl2 lg:border-2 lg:border-brand-200 lg:p-7 lg:shadow-search dark:lg:border-gray-700">
-            <p className="font-display text-[52px] font-bold leading-none tracking-tight text-brand-500 dark:text-brand-300">{pricePerPerson.toLocaleString("fr-FR")} €</p>
+          <aside className="mt-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start lg:rounded-xl2 lg:border-2 lg:border-brand-200 lg:p-7 lg:shadow-search">
+            <p className="font-display text-[52px] font-bold leading-none tracking-tight text-brand-500">{pricePerPerson.toLocaleString("fr-FR")} €</p>
             <p className="mt-1.5 text-lg font-semibold">{rent.caption}</p>
-            <p className="mt-0.5 text-ink-muted dark:text-gray-400">{rent.detail}</p>
+            <p className="mt-0.5 text-ink-muted">{rent.detail}</p>
 
             <div className="mt-6 hidden lg:block">
               <OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-accent min-h-[56px] w-full whitespace-nowrap px-3">
                 Voir l'annonce originale
               </OriginalListingLink>
-              {site && <p className="mt-2 text-center text-ink-muted dark:text-gray-400">sur {site}</p>}
+              {site && <p className="mt-2 text-center text-ink-muted">sur {site}</p>}
             </div>
 
             {listing.status === "ACTIVE" && (
@@ -168,10 +168,10 @@ export default async function ListingDetailPage(props: {
             )}
 
             {hasContact && (
-              <div className="mt-5 border-t-2 border-brand-200 pt-4 dark:border-gray-700">
-                {listing.agencyName && <p><span className="text-ink-muted dark:text-gray-400">Agence :</span> {listing.agencyName}</p>}
-                {listing.contactName && <p><span className="text-ink-muted dark:text-gray-400">Contact :</span> {listing.contactName}</p>}
-                {listing.openingHours && <p><span className="text-ink-muted dark:text-gray-400">Horaires :</span> {listing.openingHours}</p>}
+              <div className="mt-5 border-t-2 border-brand-200 pt-4">
+                {listing.agencyName && <p><span className="text-ink-muted">Agence :</span> {listing.agencyName}</p>}
+                {listing.contactName && <p><span className="text-ink-muted">Contact :</span> {listing.contactName}</p>}
+                {listing.openingHours && <p><span className="text-ink-muted">Horaires :</span> {listing.openingHours}</p>}
                 <ul>
                   {contacts.map((c) => (
                     <li key={c.href}>
@@ -184,17 +184,17 @@ export default async function ListingDetailPage(props: {
           </aside>
 
           <div className="space-y-10 lg:col-start-1">
-            <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-x-4 gap-y-5 border-y-2 border-brand-200 py-5 dark:border-gray-700">
+            <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-x-4 gap-y-5 border-y-2 border-brand-200 py-5">
               {facts.main.map((f) => (
                 <li key={f.value}>
                   <strong className="block text-lg leading-snug">{f.value}</strong>
-                  {f.detail && <span className="text-ink-muted dark:text-gray-400">{f.detail}</span>}
+                  {f.detail && <span className="text-ink-muted">{f.detail}</span>}
                 </li>
               ))}
             </ul>
 
             {listing.numberOfRooms === 3 && listing.propertyType !== "SINGLE_ROOM" && people > 1 && (
-              <div className="rounded-xl2 bg-brand-50 p-5 dark:bg-gray-800">
+              <div className="rounded-xl2 bg-brand-50 p-5">
                 <p className="font-bold">{listing.fourthRoomStatus === "COMPATIBLE" ? "Possible à 4 colocataires" : "À 4 colocataires : à vérifier auprès du propriétaire"}</p>
                 {listing.fourthRoomNote && <p className="mt-1">{listing.fourthRoomNote}</p>}
               </div>
@@ -211,21 +211,21 @@ export default async function ListingDetailPage(props: {
               {facts.present.length > 0 && (
                 <ul className="mb-3.5 flex flex-wrap gap-2.5">
                   {facts.present.map((label) => (
-                    <li key={label} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-50 px-4 font-semibold dark:bg-gray-800">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-brand-500 dark:stroke-brand-300" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    <li key={label} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-50 px-4 font-semibold">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-brand-500" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                       {label}
                     </li>
                   ))}
                 </ul>
               )}
-              {facts.absent.length > 0 && <p className="text-ink-muted dark:text-gray-400">Non, d'après l'annonce : {facts.absent.join(", ")}.</p>}
-              {facts.unknown.length > 0 && <p className="text-ink-muted dark:text-gray-400">À demander au propriétaire : {facts.unknown.join(", ")}.</p>}
+              {facts.absent.length > 0 && <p className="text-ink-muted">Non, d'après l'annonce : {facts.absent.join(", ")}.</p>}
+              {facts.unknown.length > 0 && <p className="text-ink-muted">À demander au propriétaire : {facts.unknown.join(", ")}.</p>}
             </section>
 
             <section>
               <h2 className={SECTION_TITLE}>Description</h2>
               <p className="max-w-[66ch] whitespace-pre-line break-words text-[17px] leading-relaxed">{listing.description}</p>
-              <p className="mt-6 text-ink-muted dark:text-gray-400">{published}{site ? ` sur ${site}` : ""}</p>
+              <p className="mt-6 text-ink-muted">{published}{site ? ` sur ${site}` : ""}</p>
               {listing.status === "ACTIVE" && <ReportListingButton listingId={listing.id} />}
             </section>
           </div>
@@ -233,10 +233,10 @@ export default async function ListingDetailPage(props: {
       </main>
 
       {/* « sticky » plutôt que « fixed » : la barre s'arrête avant le pied de page. */}
-      <div className="sticky bottom-0 z-20 flex items-center gap-4 border-t-2 border-brand-200 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 lg:hidden dark:border-gray-700 dark:bg-surface-dark">
+      <div className="sticky bottom-0 z-20 flex items-center gap-4 border-t-2 border-brand-200 bg-surface px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 lg:hidden ">
         <p className="whitespace-nowrap leading-tight">
-          <strong className="block text-xl text-brand-500 dark:text-brand-300">{pricePerPerson.toLocaleString("fr-FR")} €</strong>
-          <span className="text-sm text-ink-muted dark:text-gray-400">{rent.caption.startsWith("chacun") ? "chacun" : "par mois"}</span>
+          <strong className="block text-xl text-brand-500">{pricePerPerson.toLocaleString("fr-FR")} €</strong>
+          <span className="text-sm text-ink-muted">{rent.caption.startsWith("chacun") ? "chacun" : "par mois"}</span>
         </p>
         <OriginalListingLink sourceUrl={listing.sourceUrl} title={listing.title} className="btn-accent min-h-[56px] flex-1 whitespace-nowrap px-3">
           Voir l'annonce

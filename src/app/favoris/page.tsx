@@ -112,7 +112,7 @@ export default function FavoritesPage() {
         {status !== "unauthenticated" && (
           <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
             {error && <p role="alert" className="font-semibold text-red-600">{error}</p>}
-            {!favorites && !error && <p className="text-ink-muted dark:text-gray-400">Chargement…</p>}
+            {!favorites && !error && <p className="text-ink-muted">Chargement…</p>}
 
             {favorites && items.length === 0 && (
               <div className="rounded-xl2 bg-brand-50 p-8 text-ink">
@@ -126,8 +126,8 @@ export default function FavoritesPage() {
               <>
                 <h2 className="title-display text-3xl">{items.length === 1 ? "1 logement gardé" : `${items.length} logements gardés`}</h2>
                 {cheapest && (
-                  <p className="mt-1 text-lg text-ink-muted dark:text-gray-400">
-                    À partir de <strong className="text-brand-500 dark:text-brand-300">{cheapest.pricePerPersonEuros.toLocaleString("fr-FR")} € {people === 1 ? "par mois" : "chacun"}</strong>
+                  <p className="mt-1 text-lg text-ink-muted">
+                    À partir de <strong className="text-brand-500">{cheapest.pricePerPersonEuros.toLocaleString("fr-FR")} € {people === 1 ? "par mois" : "chacun"}</strong>
                   </p>
                 )}
                 <SelectionToolbar people={people} minPeople={1} onPeople={setPeople} sort={sort} onSort={setSort} />

@@ -119,7 +119,7 @@ export function PhotoPicker({
             <li key={p.key}>
               {/* Aperçu local : inutile de passer par l'optimiseur d'images. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-2xl bg-white object-cover" />
+              <img src={p.src} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full rounded-2xl bg-surface object-cover" />
               <button type="button" onClick={p.remove} aria-label={`Retirer la photo ${i + 1}`} className="min-h-[44px] text-sm font-semibold underline underline-offset-4">Retirer</button>
             </li>
           ))}
@@ -146,7 +146,7 @@ export function PhotoPicker({
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1 basis-60 text-sm font-medium">
             Ou l'adresse web d'une photo
-            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-brand-200 bg-white px-3" />
+            <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-brand-200 bg-surface px-3" />
           </label>
           <button type="button" onClick={addLink} className="btn-outline">Ajouter</button>
         </div>

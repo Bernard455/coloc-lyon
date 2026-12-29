@@ -53,7 +53,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="card p-5">
-            <p className="text-xs text-gray-400">{c.label}</p>
+            <p className="text-xs text-ink-muted">{c.label}</p>
             <p className="mt-1 text-2xl font-bold">{c.value}</p>
           </div>
         ))}

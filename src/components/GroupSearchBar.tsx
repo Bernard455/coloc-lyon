@@ -13,7 +13,7 @@ const MODES = [
   { alone: true, label: "Seul(e)" }
 ];
 const ROUND_BUTTON =
-  "h-11 w-11 rounded-full border-2 border-brand-500 bg-white text-xl font-bold leading-none text-brand-500 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40";
+  "h-11 w-11 rounded-full border-2 border-brand-500 bg-surface text-xl font-bold leading-none text-brand-500 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40";
 
 /** Recherche principale : combien vous êtes, où, et combien chacun peut payer. */
 export function GroupSearchBar({
@@ -53,7 +53,7 @@ export function GroupSearchBar({
           setPickerOpen(false);
           onSubmit();
         }}
-        className="rounded-[28px] bg-white p-5 text-ink shadow-search lg:pl-7"
+        className="rounded-[28px] bg-surface p-5 text-ink shadow-search lg:pl-7"
       >
         <div role="group" aria-label="Je cherche" className="mb-5 inline-flex rounded-full bg-brand-50 p-1 lg:-ml-2">
           {MODES.map((mode) => (
@@ -121,7 +121,7 @@ export function GroupSearchBar({
                   autoComplete="off"
                   value={budget}
                   onChange={(e) => onBudget(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  className="min-h-[44px] w-[72px] rounded-xl border-2 border-brand-200 bg-white px-2"
+                  className="min-h-[44px] w-[72px] rounded-xl border-2 border-brand-200 bg-surface px-2"
                 />
                 €
               </span>

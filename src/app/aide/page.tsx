@@ -36,7 +36,7 @@ export default function AidePage() {
       <div className="space-y-5">
         {FAQ.map((item) => (
           <div key={item.q}>
-            <p className="font-semibold text-gray-900 dark:text-gray-100">{item.q}</p>
+            <p className="font-semibold text-ink">{item.q}</p>
             <p className="mt-1">{item.a}</p>
           </div>
         ))}

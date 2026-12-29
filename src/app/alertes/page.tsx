@@ -76,7 +76,7 @@ export default function AlertsPage() {
             onChange={(e) => setName(e.target.value)}
             required
             placeholder='Ex : "Appartement pour mon groupe à moins de 1600€"'
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+            className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 "
           />
         </label>
 
@@ -88,7 +88,7 @@ export default function AlertsPage() {
                 key={n}
                 type="button"
                 onClick={() => { setGroupSize(n); setRooms(defaultRoomsForGroupSize(n)); }}
-                className={`h-9 w-9 rounded-full text-sm ${groupSize === n ? "bg-brand-500 text-white" : "border border-gray-200 dark:border-gray-700"}`}
+                className={`h-9 w-9 rounded-full text-sm ${groupSize === n ? "bg-brand-500 text-white" : "border border-brand-200"}`}
               >
                 {n}
               </button>
@@ -99,11 +99,11 @@ export default function AlertsPage() {
         <div className="grid grid-cols-2 gap-4">
           <label className="text-sm font-medium">
             Budget total max
-            <input type="number" value={maxTotal} onChange={(e) => setMaxTotal(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input type="number" value={maxTotal} onChange={(e) => setMaxTotal(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
           </label>
           <label className="text-sm font-medium">
             Budget / personne max
-            <input type="number" value={maxPerPerson} onChange={(e) => setMaxPerPerson(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+            <input type="number" value={maxPerPerson} onChange={(e) => setMaxPerPerson(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
           </label>
         </div>
 
@@ -112,7 +112,7 @@ export default function AlertsPage() {
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: MAX_GROUP_SIZE - 1 }, (_, i) => i + 1).map((n) => (
               <button key={n} type="button" onClick={() => toggle(rooms, n, setRooms)}
-                className={`rounded-full px-3 py-1.5 text-sm ${rooms.includes(n) ? "bg-brand-500 text-white" : "border border-gray-200 dark:border-gray-700"}`}>
+                className={`rounded-full px-3 py-1.5 text-sm ${rooms.includes(n) ? "bg-brand-500 text-white" : "border border-brand-200"}`}>
                 {n}
               </button>
             ))}
@@ -132,7 +132,7 @@ export default function AlertsPage() {
           <div className="mb-2 flex flex-wrap gap-2">
             {LYON_METRO_CITIES.filter((c) => !cities.includes(c)).map((c) => (
               <button key={c} type="button" onClick={() => setCities([...cities, c])}
-                className="rounded-full border border-gray-200 px-3 py-1.5 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300">
+                className="rounded-full border border-brand-200 px-3 py-1.5 text-xs text-ink-muted ">
                 + {c}
               </button>
             ))}
@@ -144,7 +144,7 @@ export default function AlertsPage() {
               onChange={(e) => setNewCity(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCity())}
               placeholder="Ajouter une autre ville"
-              className="flex-1 rounded-lg border border-gray-200 px-3 py-1.5 text-xs dark:border-gray-700 dark:bg-gray-900"
+              className="flex-1 rounded-lg border border-brand-200 px-3 py-1.5 text-xs "
             />
             <button type="button" onClick={addCity} className="btn-secondary px-3 py-1.5 text-xs">Ajouter</button>
           </div>
@@ -155,7 +155,7 @@ export default function AlertsPage() {
           <div className="flex gap-2">
             {[{ v: "email", l: "📧 Email" }, { v: "browser", l: "🔔 Navigateur" }].map((opt) => (
               <button key={opt.v} type="button" onClick={() => toggle(channels, opt.v, setChannels)}
-                className={`rounded-full px-3 py-1.5 text-sm ${channels.includes(opt.v) ? "bg-brand-500 text-white" : "border border-gray-200 dark:border-gray-700"}`}>
+                className={`rounded-full px-3 py-1.5 text-sm ${channels.includes(opt.v) ? "bg-brand-500 text-white" : "border border-brand-200"}`}>
                 {opt.l}
               </button>
             ))}
@@ -168,14 +168,14 @@ export default function AlertsPage() {
       </form>
 
       <h2 className="mb-3 font-semibold">Alertes actives</h2>
-      {loading && <p className="text-gray-500">Chargement…</p>}
-      {!loading && alerts.length === 0 && <p className="text-gray-500">Aucune alerte pour l'instant.</p>}
+      {loading && <p className="text-ink-muted">Chargement…</p>}
+      {!loading && alerts.length === 0 && <p className="text-ink-muted">Aucune alerte pour l'instant.</p>}
       <div className="space-y-3">
         {alerts.map((a) => (
           <div key={a.id} className="card flex items-center justify-between p-4">
             <div>
               <p className="font-medium">{a.name}</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-ink-muted">
                 {a.criteria.numberOfRooms.join("/")} chambres · max {a.criteria.maxTotalRentEuros}€ total, {a.criteria.maxPricePerPersonEuros}€/pers · {a.criteria.cities.join(", ")}
               </p>
             </div>

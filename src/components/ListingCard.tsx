@@ -50,11 +50,11 @@ export function ListingCard({
 
   return (
     <article
-      className={`group relative flex animate-rise flex-col rounded-xl2 bg-white ring-1 transition duration-300 focus-within:z-10 hover:z-10 hover:shadow-search motion-safe:hover:-translate-y-1.5 dark:bg-gray-900 ${
-        isCompared ? "ring-[3px] ring-accent" : "ring-brand-200 dark:ring-gray-700"
+      className={`group relative flex animate-rise flex-col rounded-xl2 bg-surface ring-1 transition duration-300 focus-within:z-10 hover:z-10 hover:shadow-search motion-safe:hover:-translate-y-1.5 ${
+        isCompared ? "ring-[3px] ring-accent" : "ring-brand-200"
       }`}
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl2 bg-brand-50 dark:bg-gray-800">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl2 bg-brand-50">
         <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0">
           {listing.mainPhotoUrl ? (
             <Image
@@ -73,7 +73,7 @@ export function ListingCard({
         <div className="pointer-events-none absolute left-3 top-3 flex max-w-[70%] flex-wrap gap-1.5">
           {listing.isSuspicious && <span className="badge badge-danger">Annonce à vérifier</span>}
           {listing.popularity && (
-            <span className="badge bg-white text-ink">{listing.popularity.label}</span>
+            <span className="badge bg-surface text-ink">{listing.popularity.label}</span>
           )}
         </div>
 
@@ -83,7 +83,7 @@ export function ListingCard({
             onClick={() => onToggleFavorite(listing.id)}
             aria-pressed={isFavorite}
             aria-label={`${isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"} : ${listing.title}`}
-            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white shadow-card transition motion-safe:hover:scale-110"
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface shadow-card transition motion-safe:hover:scale-110"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-[22px] w-[22px] stroke-ink ${isFavorite ? "fill-accent motion-safe:animate-pop" : "fill-none"}`} strokeWidth="2" strokeLinejoin="round">
               <path d="M12 20.5S3.5 15.4 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.1-8.5 11.2-8.5 11.2z" />
@@ -95,26 +95,26 @@ export function ListingCard({
       <div className="flex flex-1 flex-col p-5">
         <Link href={href} className="block rounded-lg">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-display text-[32px] font-bold leading-tight tracking-tight text-brand-500 dark:text-brand-300">
+            <span className="font-display text-[32px] font-bold leading-tight tracking-tight text-brand-500">
               {listing.pricePerPersonEuros.toLocaleString("fr-FR")} €
             </span>
-            <span className="text-ink-muted dark:text-gray-400">
+            <span className="text-ink-muted">
               {rentCaption(listing, groupSize)}
             </span>
           </p>
           <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-snug">{listing.title}</h3>
-          <p className="mt-1 text-ink-muted dark:text-gray-400">
+          <p className="mt-1 text-ink-muted">
             {listing.neighborhood ? `${listing.neighborhood}, ` : ""}
             {listing.city}
           </p>
-          <p className="mt-1 text-ink-muted dark:text-gray-400">{facts.join(", ")}</p>
+          <p className="mt-1 text-ink-muted">{facts.join(", ")}</p>
         </Link>
 
         <div className="mb-4 mt-3 flex items-center justify-between gap-3">
           <p className="font-semibold">
             {groupSize ? roomVerdict(listing, groupSize) : ""}
           </p>
-          {surfaceEach !== null && <p className="shrink-0 text-ink-muted dark:text-gray-400">{surfaceEach} m² chacun</p>}
+          {surfaceEach !== null && <p className="shrink-0 text-ink-muted">{surfaceEach} m² chacun</p>}
         </div>
 
         {onToggleCompare && (
@@ -124,7 +124,7 @@ export function ListingCard({
             aria-label={`Comparer : ${listing.title}`}
             onClick={() => onToggleCompare(listing.id)}
             className={`mt-auto min-h-[48px] rounded-2xl border-2 border-brand-500 font-bold transition ${
-              isCompared ? "bg-brand-500 text-white" : "bg-white text-brand-500 hover:bg-brand-50"
+              isCompared ? "bg-brand-500 text-white" : "bg-surface text-brand-500 hover:bg-brand-50"
             }`}
           >
             {isCompared ? "Choisi" : "Comparer"}

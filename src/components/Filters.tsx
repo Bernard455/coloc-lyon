@@ -42,7 +42,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
               className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
                 filters.numberOfRooms.includes(n)
                   ? "bg-brand-500 text-white"
-                  : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
+                  : "border border-brand-200 text-ink-muted "
               }`}
             >
               {n}
@@ -62,7 +62,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                 filters.propertyTypes.includes(opt.value)
                   ? "bg-brand-500 text-white"
-                  : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
+                  : "border border-brand-200 text-ink-muted "
               }`}
             >
               {opt.label}
@@ -96,7 +96,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
                 className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   selected
                     ? "bg-brand-500 text-white"
-                    : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
+                    : "border border-brand-200 text-ink-muted "
                 }`}
               >
                 {a.label}
@@ -104,7 +104,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-xs text-ink-muted">
           Seules les annonces où l'équipement est confirmé s'affichent.
         </p>
       </div>
@@ -114,7 +114,7 @@ export function Filters({ filters, onChange }: { filters: SearchFilters; onChang
         <select
           value={filters.sort}
           onChange={(e) => onChange({ ...filters, sort: e.target.value as SortOption })}
-          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className="w-full rounded-lg border border-brand-200 bg-surface px-3 py-2 text-sm "
         >
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>

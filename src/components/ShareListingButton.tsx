@@ -27,7 +27,7 @@ export function ShareListingButton({ listingId, title, className }: { listingId:
           if (e.target === dialogRef.current) dialogRef.current?.close();
         }}
         aria-label="Envoyer ce logement à un groupe"
-        className="w-[min(92vw,460px)] rounded-xl2 p-0 text-left text-ink backdrop:bg-ink/60"
+        className="w-[min(92vw,460px)] rounded-xl2 bg-surface p-0 text-left text-ink backdrop:bg-black/60"
       >
         <div className="p-7">
           <p className="font-display text-2xl font-bold tracking-tight">Envoyer au groupe</p>
@@ -39,7 +39,7 @@ export function ShareListingButton({ listingId, title, className }: { listingId:
               <button type="button" onClick={() => signIn("google", { callbackUrl: window.location.href })} className="btn-accent">Se connecter avec Google</button>
             </>
           )}
-          <button type="button" onClick={() => dialogRef.current?.close()} className="mt-6 min-h-[44px] font-semibold underline underline-offset-4">Fermer</button>
+          <button type="button" onClick={() => dialogRef.current?.close()} className="mt-6 block min-h-[44px] font-semibold underline underline-offset-4">Fermer</button>
         </div>
       </dialog>
     </>

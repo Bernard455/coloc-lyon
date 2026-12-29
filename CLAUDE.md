@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-29 : tsc propre, **251 tests / 35 fichiers** verts.
+- État de référence au 2026-12-29 : tsc propre, **256 tests / 36 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -52,7 +52,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - TypeScript, **2 espaces, guillemets doubles, points-virgules, pas de virgule finale**, `import type` pour les types, alias `@/` = `src/`.
 - Textes d'interface, commentaires et messages d'erreur **en français** ; identifiants en anglais (sauf noms métier existants).
 - Logique métier dans `src/lib/*.ts`, **fonctions pures** si possible, test colocalisé `src/lib/<nom>.test.ts` (les anciens tests sont dans `src/lib/__tests__/`). Pas de seuils dispersés dans les composants.
-- **Design system** (`tailwind.config.ts`, `globals.css`) : `brand` (teal), `accent` (orange, toujours avec du texte `ink`, jamais blanc), `ink`, `brand-50` (fond doux) ; classes `btn-accent`, `btn-outline`, `chip`, `title-display`. Pas de couleur en dur, pas d'emoji dans les pages refaites.
+- **Design system** (`tailwind.config.ts`, `globals.css`) : `brand` (teal), `accent` (orange, toujours avec du texte `ink`, jamais blanc), `ink`, `brand-50` (fond doux), `page` (fond du site), `surface` (cartes, champs, menus) ; **mode sombre** : ces couleurs changent seules (variables dans `globals.css`), donc écrire `bg-surface` et jamais `bg-white`, sans `dark:` (choix de la personne : `src/lib/theme.ts`) ; classes `btn-accent`, `btn-outline`, `chip`, `title-display`. Pas de couleur en dur, pas d'emoji dans les pages refaites.
 - Photos : règles dans `src/lib/listingPhotos.ts`, envoi avec `saveWithPhotos()` (`src/lib/photoStorage.ts`, Vercel Blob). Jamais de `put` / `del` ailleurs.
 - Loyer par personne : toujours `personalRentEuros()` de `src/lib/groupRent.ts` (une chambre ne se divise pas, une colocation formée se divise par ses chambres, un logement entier par le groupe). `groupSize` 1 = recherche « Seul(e) ». Villes : `src/lib/citySearch.ts`. Comparaison (4 logements au maximum) : `src/lib/comparison.ts`. Transports proches : `src/lib/transit.ts`, listes officielles par réseau dans `src/data/transit/` (côté serveur seulement, via `transitAreas.ts`).
 - Argent **en centimes** en base, **en euros** dans les DTO. Équipements **tri-état** (`true` / `false` / `null` = inconnu ; les filtres ne gardent que `true`).

@@ -47,14 +47,14 @@ export function ReportListingButton({ listingId }: { listingId: string }) {
     <form onSubmit={handleSubmit} className="card mt-4 space-y-3 p-4">
       <label className="block text-sm font-medium">
         Motif du signalement
-        <select name="reason" required defaultValue="" className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900">
+        <select name="reason" required defaultValue="" className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 ">
           <option value="" disabled>Choisis un motif</option>
           {REPORT_REASONS.map((r) => <option key={r} value={r}>{REPORT_REASON_LABELS[r]}</option>)}
         </select>
       </label>
       <label className="block text-sm font-medium">
         Commentaire (facultatif)
-        <textarea name="comment" rows={2} maxLength={MAX_REPORT_COMMENT_LENGTH} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+        <textarea name="comment" rows={2} maxLength={MAX_REPORT_COMMENT_LENGTH} className="mt-1 w-full rounded-lg border border-brand-200 px-3 py-2 " />
       </label>
       {/* Champ piège pour les robots : invisible et ignoré au clavier. */}
       <div className="hidden" aria-hidden="true">

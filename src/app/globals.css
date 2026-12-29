@@ -2,11 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Couleurs qui changent en mode sombre (rouge vert bleu), utilisées par tailwind.config.ts. */
 :root {
   color-scheme: light;
+  --page: 255 255 255;
+  --surface: 255 255 255;
+  --ink: 18 49 46;
+  --ink-muted: 75 101 98;
+  --brand-50: 234 245 243;
+  --brand-100: 213 234 230;
+  --brand-200: 201 222 218;
+  --link: 15 118 110;
+  --deep: 18 49 46;
+  --danger: 185 28 28;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: 13 27 25;
+  --surface: 23 42 39;
+  --ink: 236 245 243;
+  --ink-muted: 168 192 187;
+  --brand-50: 28 51 48;
+  --brand-100: 37 66 62;
+  --brand-200: 52 84 79;
+  --link: 104 204 192;
+  --deep: 35 74 69;
+  --danger: 252 165 165;
+}
+
+/* Carte : les bulles suivent le mode, le fond de carte est un peu adouci en sombre. */
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+.leaflet-container .leaflet-popup-content a {
+  color: rgb(var(--link));
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: rgb(var(--ink-muted));
+}
+.dark .leaflet-tile {
+  filter: brightness(0.8);
 }
 
 @layer base {
+  /* :where garde la priorité aux classes, comme bg-transparent. */
+  :where(input:not([type="range"]), select, textarea) {
+    @apply bg-surface;
+  }
   :focus-visible {
     @apply outline outline-[3px] outline-offset-2 outline-accent;
   }
@@ -22,28 +67,28 @@
 
 @layer components {
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-7 py-3.5 text-lg font-bold text-ink transition hover:bg-accent-hover active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-7 py-3.5 text-lg font-bold text-on-accent transition hover:bg-accent-hover active:scale-[0.98];
   }
   .btn-outline {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-ink bg-white px-5 font-semibold text-ink transition hover:bg-brand-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-ink bg-surface px-5 font-semibold text-ink transition hover:bg-brand-50;
   }
   .chip {
-    @apply inline-flex min-h-[44px] items-center rounded-full border-2 border-brand-200 bg-white px-4 font-semibold text-ink transition hover:border-brand-500;
+    @apply inline-flex min-h-[44px] items-center rounded-full border-2 border-brand-200 bg-surface px-4 font-semibold text-ink transition hover:border-brand-500;
   }
   .chip-active {
     @apply border-brand-500 bg-brand-500 text-white;
   }
   .title-display {
-    @apply font-display font-bold tracking-tight text-ink dark:text-gray-100;
+    @apply font-display font-bold tracking-tight text-ink;
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand-600 hover:shadow-cardHover active:scale-[0.98];
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 transition hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-brand-200 bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-brand-500 hover:bg-brand-50;
   }
   .card {
-    @apply rounded-xl2 border border-gray-100 bg-white shadow-card transition hover:shadow-cardHover dark:border-gray-800 dark:bg-gray-900;
+    @apply rounded-xl2 border border-brand-200 bg-surface shadow-card transition hover:shadow-cardHover;
   }
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium;

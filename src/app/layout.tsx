@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Footer } from "@/components/Footer";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 // Polices copiées sur notre serveur à la construction du site : les visiteurs
 // n'envoient aucune requête à Google.
@@ -28,8 +29,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${displayFont.variable} ${bodyFont.variable}`}>
-      <body className="min-h-screen bg-white font-sans text-ink antialiased dark:bg-surface-dark dark:text-gray-100">
+    // Le script ajoute la classe « dark » avant l'affichage : React ne doit pas s'en étonner.
+    <html lang="fr" className={`${displayFont.variable} ${bodyFont.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-page font-sans text-ink antialiased ">
         <Providers>
           {children}
           <Footer />

@@ -6,7 +6,7 @@ export function AuthButton() {
   const { data: session, status } = useSession();
 
   if (status === "loading") {
-    return <span className="text-sm text-gray-400">…</span>;
+    return <span className="text-sm text-ink-muted">…</span>;
   }
 
   if (session?.user) {

@@ -84,19 +84,19 @@ export default function ComparatorPage() {
       )}
 
       {listings.length === 0 ? (
-        <p className="text-gray-500">
+        <p className="text-ink-muted">
           Sélectionne des logements depuis les résultats de recherche pour les comparer ici côte à côte.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl2 border border-gray-100 dark:border-gray-800">
+        <div className="overflow-x-auto rounded-xl2 border border-brand-200">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-100 dark:border-gray-800">
-                <th className="sticky -left-px bg-white p-3 dark:bg-surface-dark"></th>
+              <tr className="border-b border-brand-200">
+                <th className="sticky -left-px bg-page p-3"></th>
                 {listings.map((l) => (
-                  <th key={l.id} className={`min-w-[150px] p-3 text-left align-top font-semibold ${l.available ? "" : "text-gray-400"}`}>
+                  <th key={l.id} className={`min-w-[150px] p-3 text-left align-top font-semibold ${l.available ? "" : "text-ink-muted"}`}>
                     <a href={`/listing/${l.id}`} className="hover:underline">{l.title}</a>
-                    <span className="mt-1 block font-bold text-brand-600 dark:text-brand-300">{l.city}</span>
+                    <span className="mt-1 block font-bold text-brand-600">{l.city}</span>
                     {!l.available && <span className="badge-warning ml-2 badge">Plus disponible</span>}
                   </th>
                 ))}
@@ -104,8 +104,8 @@ export default function ComparatorPage() {
             </thead>
             <tbody>
               {ROWS.map((row) => (
-                <tr key={row.label} className="border-b border-gray-50 dark:border-gray-900">
-                  <th scope="row" className="sticky -left-px w-32 bg-white p-3 text-left font-medium text-gray-500 dark:bg-surface-dark">{row.label}</th>
+                <tr key={row.label} className="border-b border-brand-200">
+                  <th scope="row" className="sticky -left-px w-32 bg-page p-3 text-left font-medium text-ink-muted">{row.label}</th>
                   {listings.map((l) => (
                     <td key={l.id} className="p-3 align-top">{row.get(l)}</td>
                   ))}

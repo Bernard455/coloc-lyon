@@ -9,7 +9,7 @@ interface Photo {
   url: string;
 }
 
-const ROUND = "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-ink transition hover:bg-brand-50";
+const ROUND = "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface text-ink transition hover:bg-brand-50";
 
 function Arrow({ d }: { d: string }) {
   return (
@@ -27,7 +27,7 @@ export function ListingGallery({ photos, title }: { photos: Photo[]; title: stri
   const count = photos.length;
 
   if (count === 0) {
-    return <div className="grid h-52 place-items-center bg-brand-50 text-ink-muted sm:rounded-xl2 dark:bg-gray-800 dark:text-gray-400">Pas encore de photo</div>;
+    return <div className="grid h-52 place-items-center bg-brand-50 text-ink-muted sm:rounded-xl2 ">Pas encore de photo</div>;
   }
 
   function open(index: number) {
@@ -42,7 +42,7 @@ export function ListingGallery({ photos, title }: { photos: Photo[]; title: stri
       type="button"
       onClick={() => open(index)}
       aria-label={`Voir en grand la photo ${index + 1} sur ${count}`}
-      className={`relative overflow-hidden bg-brand-50 -outline-offset-4 dark:bg-gray-800 ${className}`}
+      className={`relative overflow-hidden bg-brand-50 -outline-offset-4 ${className}`}
     >
       <Image src={photos[index].url} unoptimized={!isOptimizable(photos[index].url)} alt={`${title}, photo ${index + 1}`} fill sizes={sizes} className="object-cover" />
     </button>
@@ -65,7 +65,7 @@ export function ListingGallery({ photos, title }: { photos: Photo[]; title: stri
         {count > 1 && photo(1, "", "(max-width: 1152px) 50vw, 552px")}
         {count > 2 && photo(2, "", "(max-width: 1152px) 33vw, 368px")}
         {count > 3 && (
-          <button type="button" onClick={() => open(0)} className="absolute bottom-4 right-4 min-h-[44px] rounded-full bg-white px-5 font-semibold text-ink shadow-card transition hover:bg-brand-50">
+          <button type="button" onClick={() => open(0)} className="absolute bottom-4 right-4 min-h-[44px] rounded-full bg-surface px-5 font-semibold text-ink shadow-card transition hover:bg-brand-50">
             Voir les {count} photos
           </button>
         )}

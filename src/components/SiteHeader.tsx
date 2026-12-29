@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ThemePicker } from "@/components/ThemePicker";
 import { signIn, signOut, useSession } from "next-auth/react";
 
 const MAIN_LINKS = [
@@ -27,7 +28,7 @@ const TEAM_LINKS = [
   { href: "/admin/utilisateurs", label: "Utilisateurs", adminOnly: true }
 ];
 
-const ITEM = "flex min-h-[44px] w-full items-center rounded-xl px-3 text-left font-medium hover:bg-brand-50 dark:hover:bg-gray-800";
+const ITEM = "flex min-h-[44px] w-full items-center rounded-xl px-3 text-left font-medium hover:bg-brand-50";
 
 /**
  * En-tête public. Les liens d'équipe ne sont affichés qu'à l'équipe : simple
@@ -103,7 +104,7 @@ export function SiteHeader() {
           {open && (
             <div
               id="menu-site"
-              className="absolute right-0 z-40 mt-2 max-h-[75vh] w-64 animate-fadeIn overflow-y-auto rounded-xl2 border border-brand-200 bg-white p-2 shadow-search dark:border-gray-700 dark:bg-gray-900"
+              className="absolute right-0 z-40 mt-2 max-h-[75vh] w-64 animate-fadeIn overflow-y-auto rounded-xl2 border border-brand-200 bg-surface p-2 shadow-search "
             >
               <div className="md:hidden">
                 {MAIN_LINKS.map((l) => (
@@ -114,15 +115,19 @@ export function SiteHeader() {
                 <Link key={l.href} href={l.href} onClick={close} className={ITEM}>{l.label}</Link>
               ))}
               {teamLinks.length > 0 && (
-                <div className="mt-2 border-t border-brand-200 pt-2 dark:border-gray-700">
-                  <p className="px-3 py-1 text-sm text-ink-muted dark:text-gray-400">Équipe</p>
+                <div className="mt-2 border-t border-brand-200 pt-2">
+                  <p className="px-3 py-1 text-sm text-ink-muted">Équipe</p>
                   {teamLinks.map((l) => (
                     <Link key={l.href} href={l.href} onClick={close} className={ITEM}>{l.label}</Link>
                   ))}
                 </div>
               )}
+              <div className="mt-2 border-t border-brand-200 px-1 pt-2">
+                <p className="px-2 pb-2 text-sm text-ink-muted">Affichage</p>
+                <ThemePicker />
+              </div>
               {status === "authenticated" && (
-                <div className="mt-2 border-t border-brand-200 pt-2 dark:border-gray-700">
+                <div className="mt-2 border-t border-brand-200 pt-2">
                   <button type="button" onClick={() => signOut()} className={ITEM}>Se déconnecter</button>
                 </div>
               )}

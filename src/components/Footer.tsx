@@ -4,7 +4,7 @@ export async function Footer() {
   const { brandName } = await getSiteContent();
 
   return (
-    <footer className="border-t border-gray-100 py-8 text-center text-xs text-ink-muted dark:border-gray-800">
+    <footer className="border-t border-brand-200 py-8 text-center text-xs text-ink-muted">
       <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <a href="/aide" className="hover:underline">Aide &amp; FAQ</a>
         <a href="/contact" className="hover:underline">Nous contacter</a>

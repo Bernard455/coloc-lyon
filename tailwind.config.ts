@@ -1,5 +1,9 @@
 import type { Config } from "tailwindcss";
 
+/** Couleur définie dans globals.css, différente en clair et en sombre. */
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const link = token("link");
+
 const config: Config = {
   darkMode: "class",
   content: [
@@ -11,9 +15,9 @@ const config: Config = {
       colors: {
         // Teal, couleur principale. Le 500 porte du texte blanc (contraste 5,5:1).
         brand: {
-          50: "#eaf5f3",
-          100: "#d5eae6",
-          200: "#c9deda",
+          50: token("brand-50"),
+          100: token("brand-100"),
+          200: token("brand-200"),
           300: "#a9cbc6",
           400: "#1a8d83",
           500: "#0f766e",
@@ -31,11 +35,23 @@ const config: Config = {
           DEFAULT: "#12312e",
           muted: "#4b6562"
         },
-        surface: {
-          light: "#ffffff",
-          dark: "#0b0d12"
-        }
+        // Fond de la page, et fond des cartes, champs et menus posés dessus.
+        page: token("page"),
+        surface: token("surface")
       },
+      // Textes et traits : clairs en mode sombre. Les fonds et les dessins gardent les couleurs ci-dessus.
+      textColor: {
+        ink: { DEFAULT: token("ink"), muted: token("ink-muted") },
+        brand: { 500: link, 600: link },
+        red: { 600: token("danger"), 700: token("danger") },
+        "on-accent": "#12312e"
+      },
+      stroke: { ink: token("ink"), brand: { 500: link } },
+      accentColor: { brand: { 500: link } },
+      fill: { brand: { 50: "#eaf5f3" } }, // murs des maisons dessinées, clairs dans les deux modes
+      borderColor: { DEFAULT: token("brand-200"), ink: token("ink"), brand: { 500: link } },
+      // Panneaux foncés, toujours avec du texte blanc.
+      backgroundColor: { ink: token("deep") },
       borderRadius: {
         xl2: "1.5rem"
       },

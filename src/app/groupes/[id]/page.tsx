@@ -127,7 +127,7 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-3">
                 {group.members.map((m) => (
                   <li key={m.id} className="flex items-center gap-2 font-semibold">
-                    <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-full bg-white font-bold text-brand-500">{initials(m.user)}</span>
+                    <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-full bg-surface font-bold text-brand-500">{initials(m.user)}</span>
                     {displayName(m.user)}
                   </li>
                 ))}
@@ -144,8 +144,8 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
             <div>
               <h2 className="title-display text-3xl">Notre sélection</h2>
               {cheapest && (
-                <p className="mt-1 text-lg text-ink-muted dark:text-gray-400">
-                  À partir de <strong className="text-brand-500 dark:text-brand-300">{cheapest.pricePerPersonEuros.toLocaleString("fr-FR")} € chacun</strong>
+                <p className="mt-1 text-lg text-ink-muted">
+                  À partir de <strong className="text-brand-500">{cheapest.pricePerPersonEuros.toLocaleString("fr-FR")} € chacun</strong>
                 </p>
               )}
             </div>
@@ -185,8 +185,8 @@ export default function GroupDetailPage(props: { params: Promise<{ id: string }>
                       <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">{initials(f.user)}</span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">Proposé par {displayName(f.user)}</p>
-                        {f.note && <p className="break-words text-ink-muted dark:text-gray-400">« {f.note} »</p>}
-                        <button type="button" onClick={() => unshare(f.listingId)} className="min-h-[44px] text-ink-muted underline underline-offset-4 hover:text-ink dark:text-gray-400">Retirer du groupe</button>
+                        {f.note && <p className="break-words text-ink-muted">« {f.note} »</p>}
+                        <button type="button" onClick={() => unshare(f.listingId)} className="min-h-[44px] text-ink-muted underline underline-offset-4 hover:text-ink">Retirer du groupe</button>
                       </div>
                     </div>
                   </li>

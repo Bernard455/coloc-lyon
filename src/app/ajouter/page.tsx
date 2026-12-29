@@ -195,7 +195,7 @@ export default function AddListingPage() {
                   required
                   maxLength={2000}
                   placeholder="https://"
-                  className="mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-white px-4 font-normal"
+                  className="mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-surface px-4 font-normal"
                 />
               </label>
               <label className="block font-bold">
@@ -208,7 +208,7 @@ export default function AddListingPage() {
                   onChange={(e) => setName(e.target.value)}
                   required
                   maxLength={200}
-                  className="mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-white px-4 font-normal"
+                  className="mt-2 min-h-[48px] w-full rounded-2xl border-2 border-brand-200 bg-surface px-4 font-normal"
                 />
               </label>
               <label className="block font-bold">
@@ -221,7 +221,7 @@ export default function AddListingPage() {
                   onChange={(e) => setText(e.target.value)}
                   rows={5}
                   maxLength={50_000}
-                  className="mt-2 w-full rounded-2xl border-2 border-brand-200 bg-white px-4 py-3 font-normal"
+                  className="mt-2 w-full rounded-2xl border-2 border-brand-200 bg-surface px-4 py-3 font-normal"
                 />
               </label>
               {linkError && <p role="alert" className="text-sm font-semibold text-red-700">{linkError}</p>}
@@ -233,7 +233,7 @@ export default function AddListingPage() {
             {parsed && (
               <section ref={formRef} className="mt-10 scroll-mt-24 animate-rise">
                 <h2 className="title-display text-2xl">4. Vérifie et publie</h2>
-                <div role="status" className="mb-6 mt-3 rounded-2xl border-2 border-brand-200 p-4 dark:border-gray-700">
+                <div role="status" className="mb-6 mt-3 rounded-2xl border-2 border-brand-200 p-4">
                   {parsed.source && parsed.source !== "OTHER" && <p>Annonce {SOURCE_LABELS[parsed.source]}</p>}
                   {summary.found.length > 0 && <p><strong>Lu dans l'annonce, à vérifier.</strong> {summary.found.join(", ")}</p>}
                   {summary.missing.length > 0 && <p><strong>À remplir toi-même.</strong> {summary.missing.join(", ")}</p>}

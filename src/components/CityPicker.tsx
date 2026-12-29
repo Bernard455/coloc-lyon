@@ -62,7 +62,7 @@ export function CityPicker({
     <div
       id="choix-villes"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
-      className="mt-3 animate-rise rounded-[28px] bg-white p-6 shadow-search dark:bg-gray-900"
+      className="mt-3 animate-rise rounded-[28px] bg-surface p-6 shadow-search"
     >
       <label htmlFor="chercher-ville" className="mb-2 block font-bold">
         Cherche une ville ou choisis-en plusieurs
@@ -81,7 +81,7 @@ export function CityPicker({
           e.preventDefault();
           chooseTyped();
         }}
-        className="min-h-[48px] w-full max-w-md rounded-2xl border-2 border-brand-200 bg-white px-4 text-ink placeholder:text-ink-muted"
+        className="min-h-[48px] w-full max-w-md rounded-2xl border-2 border-brand-200 bg-surface px-4 text-ink placeholder:text-ink-muted"
       />
 
       <div className="mt-4 flex max-h-64 flex-wrap gap-2 overflow-y-auto p-1">

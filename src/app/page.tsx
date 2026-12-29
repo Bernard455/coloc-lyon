@@ -225,7 +225,7 @@ export default function HomePage() {
             <div>
               <h2 aria-live="polite" className="title-display text-[34px] leading-tight">{title}</h2>
               {listings.length > 1 && view === "list" && (
-                <p className="mt-1 text-ink-muted dark:text-gray-400">Choisis de 2 à {MAX_COMPARED} logements pour les comparer.</p>
+                <p className="mt-1 text-ink-muted">Choisis de 2 à {MAX_COMPARED} logements pour les comparer.</p>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -273,7 +273,7 @@ export default function HomePage() {
           )}
 
           {(showAll || others > 0) && (
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl2 border-2 border-brand-200 px-7 py-5 dark:border-gray-700">
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl2 border-2 border-brand-200 px-7 py-5">
               <p className="min-w-0 flex-1 basis-72 text-lg">
                 {showAll
                   ? `Tu vois tous les logements de ces villes, même trop petits ou trop chers pour ${alone ? "toi" : "vous"}.`
@@ -294,7 +294,7 @@ export default function HomePage() {
               </div>
               <Link
                 href={`/comparateur?ids=${compared.map((l) => l.id).join(",")}&colocs=${filters.groupSize}`}
-                className="flex min-h-[44px] items-center rounded-2xl bg-white px-5 font-bold text-ink hover:bg-brand-50"
+                className="flex min-h-[44px] items-center rounded-2xl bg-surface px-5 font-bold text-ink hover:bg-brand-50"
               >
                 Voir le détail
               </Link>
@@ -316,7 +316,7 @@ export default function HomePage() {
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 md:grid-cols-3">
             {STEPS.map((step) => (
               <div key={step.title}>
-                <h2 className="title-display text-2xl dark:text-ink">{step.title}</h2>
+                <h2 className="title-display text-2xl">{step.title}</h2>
                 <p className="mt-1.5 text-ink-muted">{step.text}</p>
               </div>
             ))}

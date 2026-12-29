@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main className="mx-auto max-w-md px-4 py-20 text-center">
         <p className="text-4xl">🔒</p>
         <h1 className="mt-4 text-xl font-bold">Accès réservé</h1>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-sm text-ink-muted">
           Cette section est réservée à l'équipe d'administration. Connecte-toi avec un compte autorisé, ou{" "}
           <a href="/" className="underline">retourne à l'accueil</a>.
         </p>

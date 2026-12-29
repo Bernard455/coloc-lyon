@@ -30,7 +30,7 @@ export default function AddListingPage() {
     <main className="mx-auto max-w-3xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
       <h1 className="mb-2 text-2xl font-bold">Ajouter une annonce</h1>
-      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-6 text-sm text-ink-muted">
         Colle ici les informations d'une annonce que tu as consultée sur une autre plateforme (LeBonCoin, SeLoger…).
         Cet outil ne republie pas automatiquement du contenu tiers — il sert à centraliser manuellement ce que tu as toi-même trouvé.
       </p>

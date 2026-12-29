@@ -32,7 +32,7 @@ export function ShareToGroups({ listingId }: { listingId: string }) {
     setShared((prev) => ({ ...prev, [groupId]: data?.alreadyShared ? "Déjà dans" : "Envoyé dans" }));
   }
 
-  if (!groups) return <p className="text-ink-muted dark:text-gray-400">Chargement de tes groupes…</p>;
+  if (!groups) return <p className="text-ink-muted">Chargement de tes groupes…</p>;
   if (groups.length === 0) {
     return (
       <p>

@@ -60,7 +60,7 @@ export default function SynchronisationPage() {
   if (loading || !settings) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
-        <p className="text-gray-500">Chargement…</p>
+        <p className="text-ink-muted">Chargement…</p>
       </main>
     );
   }
@@ -69,9 +69,9 @@ export default function SynchronisationPage() {
     <main className="mx-auto max-w-2xl px-4 py-8">
       <a href="/" className="mb-4 inline-block text-sm text-brand-600 hover:underline">← Retour à la recherche</a>
       <h1 className="mb-2 text-2xl font-bold">⚙️ Synchronisation automatique</h1>
-      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-6 text-sm text-ink-muted">
         Récupère, dédoublonne, géocode et note automatiquement les annonces des sources connectées (voir{" "}
-        <code className="rounded bg-gray-100 px-1 dark:bg-gray-800">src/scrapers/README.md</code> pour le détail légal de
+        <code className="rounded bg-brand-50 px-1">src/scrapers/README.md</code> pour le détail légal de
         chaque source). Sans partenariat API actif, seules les annonces saisies manuellement sont traitées.
       </p>
 
@@ -97,7 +97,7 @@ export default function SynchronisationPage() {
                 className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
                   settings.frequency === freq
                     ? "bg-brand-500 text-white"
-                    : "border border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
+                    : "border border-brand-200 text-ink-muted "
                 }`}
               >
                 {FREQUENCY_LABELS[freq]}
@@ -106,8 +106,8 @@ export default function SynchronisationPage() {
           </div>
         </div>
 
-        <div className="border-t border-gray-100 pt-4 text-sm dark:border-gray-800">
-          <p className="text-gray-500">
+        <div className="border-t border-brand-200 pt-4 text-sm">
+          <p className="text-ink-muted">
             Dernière synchronisation :{" "}
             {settings.lastRunAt ? new Date(settings.lastRunAt).toLocaleString("fr-FR") : "jamais"}
             {settings.lastRunStatus && (
@@ -130,7 +130,7 @@ export default function SynchronisationPage() {
           {running ? "Synchronisation en cours…" : "🔄 Lancer une synchronisation maintenant"}
         </button>
 
-        {lastResult && <p className="text-sm text-gray-600 dark:text-gray-300">{lastResult}</p>}
+        {lastResult && <p className="text-sm text-ink-muted">{lastResult}</p>}
       </div>
 
       <div className="rounded-xl2 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-400">
