@@ -17,6 +17,7 @@ const MINUTE = 60 * 1000;
 export const RATE_RULES = {
   contact: { max: 5, windowMs: 60 * MINUTE },
   geocode: { max: 30, windowMs: 10 * MINUTE },
+  views: { max: 120, windowMs: 10 * MINUTE },
   joinGroup: { max: 20, windowMs: 60 * MINUTE }
 } satisfies Record<string, RateRule>;
 

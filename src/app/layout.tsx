@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
+import { PageViewCounter } from "@/components/PageViewCounter";
 import { Providers } from "@/components/Providers";
 import { Footer } from "@/components/Footer";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-page font-sans text-ink antialiased ">
+        <PageViewCounter />
         <Providers>
           {children}
           <Footer />

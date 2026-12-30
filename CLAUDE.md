@@ -10,7 +10,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
   - avant toute commande Prisma qui touche la base : lancer `npx prisma migrate status` et vérifier que le serveur affiché contient `ep-misty-credit-agi98mqz` ; **sinon, s'arrêter et prévenir Bernard**. Ne jamais afficher les identifiants ni lire `.env` ;
   - appliquer une migration avec `npx prisma migrate deploy` (jamais de reset) après génération du SQL par `prisma migrate diff` et accord de Bernard ;
   - migrations, `db:seed`, `ingest`, Prisma Studio en écriture : **accord explicite de Bernard dans le chat**.
-- **Production** : toute migration y est appliquée **séparément**, avec accord explicite de Bernard au moment du déploiement, et **avant** de pousser le code qui utilise les nouveaux champs. Serveur de production : `ep-late-flower-aglfvmxg` (Bernard y lance lui-même les commandes). Migrations en attente pour la production : **aucune** (`20261225120000_add_listing_group_visibility` appliquée après les 3 des phases 1 à 3). **Ne jamais pousser `main` avec une migration non appliquée en production** : le client Prisma lit toutes les colonnes de `Listing`, donc les pages d'annonces planteraient (colonnes absentes).
+- **Production** : toute migration y est appliquée **séparément**, avec accord explicite de Bernard au moment du déploiement, et **avant** de pousser le code qui utilise les nouveaux champs. Serveur de production : `ep-late-flower-aglfvmxg` (Bernard y lance lui-même les commandes). Migrations en attente pour la production : **`20261230120000_add_daily_view_counts`** (compteur de visites, appliquée sur dev le 2026-12-30). **Ne jamais pousser `main` avec une migration non appliquée en production** : le client Prisma lit toutes les colonnes de `Listing`, donc les pages d'annonces planteraient (colonnes absentes).
 - **Interdits** : `prisma migrate reset`, `prisma db push` (toute forme), `DROP`, suppression en masse, `git push --force`. Si `prisma migrate dev` signale un « drift » et propose un reset → **refuser et prévenir**.
 - Ne jamais lire, afficher, copier ni committer `.env` / `.env.*` (seul `.env.example` est suivi). Aucune valeur secrète dans un fichier, une réponse ou un commit.
 - **Demander validation avant** : migration de schéma, nouvelle dépendance, suppression de données, `git push`, décision d'architecture.
@@ -29,7 +29,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 
 - Vitest **ne compile pas les composants** : un `.tsx` cassé passe les tests → `tsc` est indispensable.
 - Le message « network down » du test email est **volontaire**.
-- État de référence au 2026-12-30 : tsc propre, **274 tests / 39 fichiers** verts.
+- État de référence au 2026-12-30 : tsc propre, **284 tests / 40 fichiers** verts.
 
 ## 3. Commandes personnalisées (`.claude/commands/`)
 
@@ -88,6 +88,7 @@ Comparo = comparateur de logements en colocation pour **groupes** (Lyon puis tou
 - **Aucune requête automatique** vers LeBonCoin, SeLoger, PAP, etc. ; aucun contournement d'anti-robot. Sources partenaires légales seulement (voir `src/scrapers/README.md`).
 - Jamais de suppression automatique d'une annonce sur son seul âge ni après une seule erreur technique ; toute action automatique laisse une trace restaurable.
 - Publicité / liens commerciaux toujours étiquetés (« sponsorisé », « lien partenaire »), sans effet sur l'ordre des résultats. Le score qualité a été retiré (décision de Bernard) : montrer des faits, garder l'alerte « Annonce à vérifier ».
+- Visites : `src/lib/pageViews.ts`, `/api/views`, page `/admin/visites` (admins). **Seulement des totaux par jour** : ne jamais y ajouter de donnée sur la personne (IP, compte, cookie), la page Confidentialité le promet.
 - Emplacements publicitaires : `AdSlot` + `src/lib/adSlots.ts`, **éteints** (`ADS_ENABLED = false`, vérifié par un test). Ne jamais les allumer ni en ajouter sans accord explicite de Bernard.
 - Rester dans les offres gratuites ; signaler tout service payant ; aucune dépendance sans accord.
 

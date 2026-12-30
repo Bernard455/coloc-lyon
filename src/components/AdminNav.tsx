@@ -29,6 +29,7 @@ export function AdminNav({ counts, isAdmin }: { counts: AdminCounts; isAdmin: bo
     { href: "/admin/messages", label: "Messages", count: counts.messages },
     ...(isAdmin
       ? [
+          { href: "/admin/visites", label: "Visites" },
           { href: "/admin/utilisateurs", label: "Utilisateurs" },
           { href: "/admin/contenu", label: "Contenu du site" },
           { href: "/admin/synchronisation", label: "Synchronisation" }

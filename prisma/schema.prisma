@@ -355,6 +355,17 @@ model ContactMessage {
   createdAt DateTime @default(now())
 }
 
+// Compteur de visites : seulement des totaux par jour, rien sur la personne.
+// Une ligne = « ce jour-là, cette page (ou cette provenance) a été vue N fois ».
+model DailyViewCount {
+  day   DateTime @db.Date
+  kind  String // "page" | "listing" | "source"
+  key   String // nom de la page, id de l'annonce ou type de provenance
+  count Int      @default(0)
+
+  @@id([day, kind, key])
+}
+
 // Coordonnées légales du site, éditables depuis /admin/contenu.
 // Ligne unique (id fixe "default"), même pattern que SyncSettings.
 model SiteContent {

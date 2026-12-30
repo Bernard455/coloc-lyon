@@ -59,6 +59,18 @@ export default async function ConfidentialitePage() {
         conservé sans elle. Évite d'indiquer des informations personnelles dans le commentaire.
       </p>
 
+      <h2>Mesure des visites</h2>
+      <p>
+        Pour savoir si le site est utile, nous comptons les pages vues : combien de fois chaque page et chaque annonce
+        sont ouvertes par jour, et d'où viennent les visites (moteur de recherche, réseau social, autre site ou lien
+        direct).
+      </p>
+      <p>
+        Nous gardons seulement des totaux par jour. Ils ne contiennent ni ton nom, ni ton compte, ni ton adresse IP, et
+        ne permettent pas de te reconnaître ni de suivre ta navigation. Ce comptage n'utilise aucun cookie et aucun
+        service extérieur de mesure.
+      </p>
+
       <h2>Utilisation des données</h2>
       <p>
         Ces données servent uniquement au fonctionnement du site : afficher tes favoris, gérer tes groupes, envoyer
